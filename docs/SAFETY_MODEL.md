@@ -8,7 +8,7 @@ the procedure that would make that behavior executable or portable.
 
 ## Safety contract fields
 
-Every SHENRON event carries these fields (canonical source: `core/safety/contract.py`):
+The complete nested `safety` block uses these fields (canonical source: `core/safety/contract.py`). Generators and strict verification use this contract; older or supplemental records may omit fields.
 
 | Field | Required value | Meaning |
 |---|---|---|
@@ -21,7 +21,9 @@ Every SHENRON event carries these fields (canonical source: `core/safety/contrac
 | `real_file_written` | `false` | No real files outside the SHENRON log directory were written. |
 | `shell_invoked` | `false` | No shell was invoked to produce this event. |
 
-## What SHENRON does not contain
+The [committed mixed demo fixture](../artifacts/demo/safety_verification.md) contains 40 records that pass the complete nested contract and 10 with missing nested metadata. Its strict verdict is FAIL; the top-level flags are not a substitute. Freshly generated CI evidence is verified separately. Missing metadata is not itself proof of unsafe execution, and the contract is not runtime isolation.
+
+## What canonical synthetic layers are designed to avoid
 
 - Executable payloads or shellcode
 - Real network connections or socket bindings
