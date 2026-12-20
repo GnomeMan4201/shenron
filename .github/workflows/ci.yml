@@ -34,6 +34,11 @@ jobs:
         run: |
           npm ci --prefix frontend
           npm run build --prefix frontend
+      - name: Record frontend dependency audit
+        working-directory: frontend
+        run: |
+          npm audit --json > /tmp/shenron-npm-audit.json || true
+          node -e 'const a=require("/tmp/shenron-npm-audit.json"); console.log(JSON.stringify({metadata:a.metadata,error:a.error,vulnerabilities:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,fixAvailable:v.fixAvailable,range:v.range,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,severity:x.severity,range:x.range})}))},null,2))'
       - name: Check built assets and read-only local endpoints
         run: python scripts/check_dashboard.py
       - name: Render the loopback dashboard in headless Chrome
