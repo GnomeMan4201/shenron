@@ -7,7 +7,7 @@ be copied from another checkout.
 ## Prerequisites
 
 - Python 3.10–3.12 (the versions tested in CI)
-- Node.js 22 and npm (dashboard build verification)
+- Node.js 22.12+ (22.x) and npm (dashboard build verification)
 - Package-index and npm registry access for installation
 
 ## Install and launch
@@ -30,7 +30,8 @@ Open http://127.0.0.1:5000. The dashboard binds to loopback by default and has n
 authentication. Do not expose it on public networks or use it with sensitive
 data. The core dependency versions follow the CI constraints; the optional
 Flask dependency uses a compatible version range, not a fully locked environment.
-The frontend uses the committed npm lockfile.
+The frontend uses the committed npm lockfile. CI rejects reported high or critical
+frontend dependency advisories using `npm audit --audit-level=high`.
 
 For a local build and read-only endpoint smoke check (without running a server):
 
