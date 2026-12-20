@@ -110,7 +110,7 @@ function EventCard({ event, index, compact }) {
         <span className="event-class">{event.behavior_class}</span>
         {ts && <span className="event-ts mono muted">{ts}</span>}
         {!compact && (event.simulation_only ? <span className="badge sim">SIM</span> : <span className="badge live">LIVE</span>)}
-        {matched.length > 0 && <span className="badge robust">{matched.length} RULES MATCH</span>}
+        {matched.length > 0 && <span className="badge robust">{matched.length} TAG-RELATED RULES</span>}
       </div>
       <div className="event-card-body">
         {(event.mitre_techniques || []).length > 0 && (
@@ -121,7 +121,7 @@ function EventCard({ event, index, compact }) {
         )}
         {matched.length > 0 && (
           <div className="matched-rules">
-            <div className="matched-label">matched by sigma rules</div>
+            <div className="matched-label">Related Sigma rule tags — not evaluated matches</div>
             {matched.map((r, i) => <div key={i} className="matched-name">{r}</div>)}
           </div>
         )}
