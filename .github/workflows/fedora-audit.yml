@@ -1,0 +1,63 @@
+name: Fedora compatibility audit
+on:
+  push:
+    branches: [audit/fedora-compatibility]
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/fedora-audit.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['44', '45']
+    container: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
+    steps:
+      - run: dnf -y install git python3 python3-pip python3-build python3-setuptools python3-wheel
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Record environment and RPM dependency candidates
+        shell: bash
+        run: |
+          mkdir -p evidence
+          cat /etc/os-release | tee evidence/os-release.txt
+          python3 --version | tee evidence/python.txt
+          git rev-parse HEAD | tee evidence/source.txt
+          for dep in pyyaml pysigma requests; do
+            echo "=== $dep ==="
+            dnf repoquery --whatprovides "python3dist($dep)"
+          done | tee evidence/rpm-candidates.txt
+      - name: Build and inspect wheel
+        shell: bash
+        run: |
+          python3 -m venv /tmp/shenron-audit
+          source /tmp/shenron-audit/bin/activate
+          pip install build
+          python -m build --wheel
+          python -m zipfile -l dist/*.whl | tee evidence/wheel-files.txt
+          sha256sum dist/*.whl | tee evidence/wheel-sha256.txt
+      - name: Installed runtime smoke test (PyPI dependencies, not RPM compliance)
+        shell: bash
+        run: |
+          source /tmp/shenron-audit/bin/activate
+          pip install dist/*.whl
+          pip check
+          pip freeze > evidence/pip-freeze.txt
+          cd /tmp
+          shenron --help
+      - name: Source test suite
+        shell: bash
+        run: |
+          source /tmp/shenron-audit/bin/activate
+          pip install -e '.[dev]'
+          python -m pytest tests/ -q --junitxml=evidence/pytest.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fedora-${{ matrix.fedora }}-evidence
+          path: evidence/
