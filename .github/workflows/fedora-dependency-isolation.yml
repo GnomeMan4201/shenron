@@ -1,0 +1,169 @@
+name: Fedora pySigma dependency-isolation diagnostic
+on:
+  push:
+    branches: [audit/fedora-dependency-isolation]
+    paths: ['.github/workflows/fedora-dependency-isolation.yml']
+permissions:
+  contents: read
+jobs:
+  dependency-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: registry.fedoraproject.org/fedora:44
+    steps:
+      - run: dnf -y install git python3 python3-pip python3-build python3-setuptools python3-wheel
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build installed-package diagnostic environment
+        shell: bash
+        run: |
+          mkdir -p evidence
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD | tee evidence/commit.txt
+          cat /etc/os-release | tee evidence/os-release.txt
+          python3 --version | tee evidence/python.txt
+          python3 -m venv /tmp/shenron-probe
+          source /tmp/shenron-probe/bin/activate
+          pip install build
+          python -m build --wheel
+          sha256sum dist/*.whl | tee evidence/wheel-sha256.txt
+          pip install 'pysigma==2.5.0' dist/*.whl
+          pip check | tee evidence/pip-check-present.txt
+          pip freeze > evidence/pip-freeze-present.txt
+      - name: Compare identical installed wheel before and after removing pySigma
+        shell: bash
+        run: |
+          source /tmp/shenron-probe/bin/activate
+          export EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence"
+          export SHENRON_HOME=/tmp/shenron-probe-home
+          export SHENRON_REPORT_DIR=/tmp/shenron-probe-reports
+          cd /tmp
+          cat > /tmp/shenron-dependency-probe.py <<'PY'
+          """Diagnostic only: dependency absence violates existing wheel metadata."""
+          import importlib.metadata as md
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          from core.sigma import evaluator
+          from core.sigma.pysigma_bridge import pysigma_available
+          from core.ingest.jsonl import ArtifactInputError
+
+          stage = sys.argv[1]
+          expected_available = stage == "present"
+          try:
+              version = md.version("pysigma")
+          except md.PackageNotFoundError:
+              version = None
+          available = pysigma_available()
+          assert (version == "2.5.0") if expected_available else (version is None)
+          assert available == expected_available
+          assert Path(evaluator.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          root = Path("/tmp/shenron-neutral-fixtures")
+          root.mkdir(exist_ok=True)
+          evidence = Path(os.environ["EVIDENCE_DIR"])
+          header = (
+              "title: Neutral inventory diagnostic\n"
+              "status: experimental\n"
+              "logsource:\n"
+              "  category: process_creation\n"
+              "  product: windows\n"
+              "detection:\n"
+          )
+          simple = "  selection:\n    CommandLine: inventory\n  condition: selection\n"
+          numeric = "  selection:\n    EventID: 1234\n  condition: selection\n"
+          exclusion = (
+              "  selection:\n    CommandLine: inventory\n"
+              "  excluded:\n    EventID: 1234\n"
+              "  condition: selection and not excluded\n"
+          )
+          invalid_condition = "  selection:\n    CommandLine: inventory\n  condition: missing_block\n"
+          positive = [{"command_sim": "inventory", "event_id_sim": 1234}]
+          negative = [{"command_sim": "catalog", "event_id_sim": 4321}]
+          cases = [
+              ("simple_positive", simple, positive, "TRIGGERED", 1),
+              ("simple_negative", simple, negative, "NOT_TRIGGERED", 0),
+              ("numeric_field_positive", numeric, positive, "TRIGGERED", 1),
+              ("numeric_exclusion", exclusion, positive, "NOT_TRIGGERED", 0),
+              ("invalid_condition", invalid_condition, positive, "ERROR", 0),
+              ("malformed_input", simple, None, "ArtifactInputError", None),
+          ]
+          cli = str(Path(sys.prefix) / "bin" / "shenron")
+          help_run = subprocess.run([cli, "--help"], capture_output=True, text=True, timeout=30)
+          report = {
+              "stage": stage,
+              "diagnostic_only": True,
+              "pysigma_distribution_version": version,
+              "pysigma_available": available,
+              "installed_evaluator": evaluator.__file__,
+              "shenron_version": md.version("shenron"),
+              "requires_dist": md.requires("shenron"),
+              "help": {"returncode": help_run.returncode, "stdout": help_run.stdout, "stderr": help_run.stderr},
+              "cases": [],
+          }
+          for name, rule_body, events, expected, expected_count in cases:
+              rule = root / (name + ".yml")
+              artifact = root / (name + ".jsonl")
+              rule.write_text(header + rule_body, encoding="utf-8")
+              if events is None:
+                  artifact.write_text(json.dumps(positive[0]) + "\n{broken\n", encoding="utf-8")
+              else:
+                  artifact.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+              api = {}
+              try:
+                  result = evaluator.evaluate_sigma_rule(str(rule), str(artifact), match_mode="strict")
+                  api = result.to_dict()
+                  observed = result.verdict.value
+                  count = result.triggered_count
+              except Exception as exc:
+                  observed = type(exc).__name__
+                  count = None
+                  api = {"exception": observed, "message": str(exc)}
+              proc = subprocess.run(
+                  [cli, "sigma", "validate", str(rule), "--events", str(artifact), "--match-mode", "strict"],
+                  capture_output=True, text=True, timeout=30
+              )
+              expected_cli_status = 3 if expected == "ArtifactInputError" else 0
+              row = {
+                  "case": name, "expected": expected, "expected_count": expected_count,
+                  "observed": observed, "observed_count": count,
+                  "api_matches_fixture": observed == expected and count == expected_count,
+                  "api": api,
+                  "cli": {"returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr},
+                  "cli_status_matches_current_contract": proc.returncode == expected_cli_status,
+              }
+              report["cases"].append(row)
+              print(json.dumps({
+                  "stage": stage, "case": name, "expected": expected, "observed": observed,
+                  "expected_count": expected_count, "observed_count": count,
+                  "api_matches_fixture": row["api_matches_fixture"],
+                  "cli_returncode": proc.returncode,
+                  "detections": [d.get("name") for d in api.get("detections", [])],
+                  "coverage_note": api.get("coverage_note"),
+              }, sort_keys=True))
+          (evidence / (stage + ".json")).write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+          # Do not interpret successful diagnostic execution as semantic equivalence.
+          PY
+          python /tmp/shenron-dependency-probe.py present | tee "$EVIDENCE_DIR/present-summary.jsonl"
+          pip uninstall -y pysigma
+          set +e
+          pip check > "$EVIDENCE_DIR/pip-check-absent.txt" 2>&1
+          status=$?
+          set -e
+          cat "$EVIDENCE_DIR/pip-check-absent.txt"
+          printf '%s\n' "$status" > "$EVIDENCE_DIR/pip-check-absent-status.txt"
+          test "$status" -ne 0
+          grep -i 'shenron.*requires pysigma' "$EVIDENCE_DIR/pip-check-absent.txt"
+          pip freeze > "$EVIDENCE_DIR/pip-freeze-absent.txt"
+          python /tmp/shenron-dependency-probe.py absent | tee "$EVIDENCE_DIR/absent-summary.jsonl"
+          cp /tmp/shenron-dependency-probe.py "$EVIDENCE_DIR/probe.py"
+          cp -r /tmp/shenron-neutral-fixtures "$EVIDENCE_DIR/fixtures"
+          diff -u "$EVIDENCE_DIR/present-summary.jsonl" "$EVIDENCE_DIR/absent-summary.jsonl" > "$EVIDENCE_DIR/stage-differences.txt" || test "$?" -eq 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fedora44-pysigma-dependency-isolation-diagnostic
+          path: evidence/
