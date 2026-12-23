@@ -10,7 +10,7 @@ def _evaluate_or_exit(rule, events, mode):
         return evaluate_sigma_rule(rule, events, match_mode=mode)
     except (OSError, ValueError, yaml.YAMLError) as exc:
         # Includes ArtifactInputError (a ValueError) and invalid YAML inputs.
-        print(f"  [ERROR] {exc}", file=sys.stderr)
+        print(f"  [ERROR] {rule}: {exc}", file=sys.stderr)
         raise SystemExit(3) from None
 
 
