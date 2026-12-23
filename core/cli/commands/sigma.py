@@ -1,16 +1,17 @@
 """core/cli/commands/sigma.py"""
 import sys
-from core.ingest.jsonl import ArtifactInputError
 
 
 def _evaluate_or_exit(rule, events, mode):
+    import yaml
     from core.sigma.evaluator import evaluate_sigma_rule
 
     try:
         return evaluate_sigma_rule(rule, events, match_mode=mode)
-    except (ArtifactInputError, OSError) as exc:
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        # Includes ArtifactInputError (a ValueError) and invalid YAML inputs.
         print(f"  [ERROR] {exc}", file=sys.stderr)
-        sys.exit(3)
+        raise SystemExit(3) from None
 
 
 def register(subparsers):
@@ -39,34 +40,58 @@ def register(subparsers):
     vdir.set_defaults(func=_handle_validate_dir)
 
 
-def _handle_validate(args):
+def _report_rule_error(rule_path, result):
+    print(f"  [ERROR] {rule_path}: {result.coverage_note or 'Rule evaluation failed'}",
+          file=sys.stderr)
+
+
+def validate_rule(rule, events, match_mode):
+    """Display and record the verdict; an evaluator ERROR is not CLI success."""
     from core.sigma.evaluator import print_result as print_sigma_result
+    from core.sigma.model import RuleVerdict
     from core.validation.history import record_validation
 
-    mode = getattr(args, "match_mode", "tolerant")
-    result = _evaluate_or_exit(args.rule, args.events, mode)
-    print_sigma_result(result, match_mode=mode)
+    result = _evaluate_or_exit(rule, events, match_mode)
+    print_sigma_result(result, match_mode=match_mode)
+    # Preserve the structured error verdict in history, rather than presenting
+    # it as qualified evidence or dropping the diagnostic.
     record_validation(result, "sigma")
+    if result.verdict == RuleVerdict.ERROR:
+        _report_rule_error(rule, result)
+        raise SystemExit(3)
 
 
-def _handle_validate_dir(args):
+def _handle_validate(args):
+    validate_rule(args.rule, args.events, getattr(args, "match_mode", "tolerant"))
+
+
+def validate_directory(directory, events, match_mode):
+    """Evaluate all returned verdicts; any ERROR makes the batch unsuccessful."""
     from pathlib import Path
+    from core.sigma.model import RuleVerdict
 
-    rules = sorted(Path(args.dir).rglob("*.yml"))
+    rules = sorted(Path(directory).rglob("*.yml"))
     if not rules:
-        print(f"  [!] No .yml files in {args.dir}")
-        sys.exit(1)
+        print(f"  [!] No .yml files in {directory}")
+        raise SystemExit(1)
 
     print(f"\n  Evaluating {len(rules)} rule(s)\n")
     counts: dict = {}
-    mode = getattr(args, "match_mode", "tolerant")
     for rp in rules:
-        r = _evaluate_or_exit(str(rp), args.events, mode)
+        r = _evaluate_or_exit(str(rp), events, match_mode)
         v = r.verdict.value
         counts[v] = counts.get(v, 0) + 1
         mark = {
             "TRIGGERED": "+", "PARTIAL": "~",
-            "NOT_TRIGGERED": "-", "UNSUPPORTED": "?",
+            "NOT_TRIGGERED": "-", "UNSUPPORTED": "?", "ERROR": "!",
         }.get(v, " ")
         print(f"  [{mark}] {v:15s}  {r.rule_title}")
+        if r.verdict == RuleVerdict.ERROR:
+            _report_rule_error(rp, r)
     print(f"\n  Summary: {counts}\n")
+    if counts.get(RuleVerdict.ERROR.value, 0):
+        raise SystemExit(3)
+
+
+def _handle_validate_dir(args):
+    validate_directory(args.dir, args.events, getattr(args, "match_mode", "tolerant"))
