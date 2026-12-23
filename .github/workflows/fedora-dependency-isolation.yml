@@ -161,7 +161,17 @@ jobs:
           python /tmp/shenron-dependency-probe.py absent | tee "$EVIDENCE_DIR/absent-summary.jsonl"
           cp /tmp/shenron-dependency-probe.py "$EVIDENCE_DIR/probe.py"
           cp -r /tmp/shenron-neutral-fixtures "$EVIDENCE_DIR/fixtures"
-          diff -u "$EVIDENCE_DIR/present-summary.jsonl" "$EVIDENCE_DIR/absent-summary.jsonl" > "$EVIDENCE_DIR/stage-differences.txt" || test "$?" -eq 1
+          python - <<'PY'
+          import difflib
+          import os
+          from pathlib import Path
+          root = Path(os.environ["EVIDENCE_DIR"])
+          present = (root / "present-summary.jsonl").read_text().splitlines(keepends=True)
+          absent = (root / "absent-summary.jsonl").read_text().splitlines(keepends=True)
+          (root / "stage-differences.txt").write_text(
+              "".join(difflib.unified_diff(present, absent, fromfile="present", tofile="absent"))
+          )
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
