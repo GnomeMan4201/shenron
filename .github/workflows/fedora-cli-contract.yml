@@ -1,0 +1,130 @@
+name: Fedora Sigma CLI contract validation
+on:
+  push:
+    branches: [audit/fedora-cli-contract]
+    paths: ['.github/workflows/fedora-cli-contract.yml', 'core/cli/commands/sigma.py', 'core/cli/commands/legacy.py', 'tests/test_sigma_cli_contract.py']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['44', '45']
+    container: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
+    steps:
+      - run: dnf -y install git python3 python3-pip python3-build python3-setuptools python3-wheel
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build wheel and record environment
+        shell: bash
+        run: |
+          mkdir -p evidence
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD | tee evidence/commit.txt
+          cat /etc/os-release | tee evidence/os-release.txt
+          python3 --version | tee evidence/python.txt
+          python3 -m venv /tmp/shenron-cli-audit
+          source /tmp/shenron-cli-audit/bin/activate
+          printf 'pysigma==2.5.0\n' > /tmp/shenron-constraints.txt
+          pip install build
+          python -m build --wheel
+          sha256sum dist/*.whl | tee evidence/wheel-sha256.txt
+          pip install -c /tmp/shenron-constraints.txt dist/*.whl
+          pip check
+          pip freeze > evidence/installed-freeze.txt
+      - name: Installed console entry point (not editable)
+        shell: bash
+        run: |
+          source /tmp/shenron-cli-audit/bin/activate
+          export EVIDENCE_DIR="$GITHUB_WORKSPACE/evidence"
+          export SHENRON_HOME=/tmp/shenron-cli-installed-history
+          cd /tmp
+          python - <<'PY' | tee "$EVIDENCE_DIR/installed-cli.jsonl"
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          from core.cli.commands import sigma
+          from importlib.metadata import version
+
+          assert version("pysigma") == "2.5.0"
+          assert Path(sigma.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          root = Path("/tmp/shenron-cli-installed-fixtures")
+          root.mkdir(exist_ok=True)
+          rule = root / "neutral.yml"
+          events = root / "events.jsonl"
+          events.write_text('{"command_sim":"inventory"}\n')
+          template = (
+              "title: Neutral installed-wheel control\nstatus: test\n"
+              "logsource:\n  category: process_creation\n  product: windows\n"
+              "detection:\n  selection:\n    CommandLine: inventory\n  condition: "
+          )
+          cli = str(Path(sys.prefix) / "bin" / "shenron")
+          routes = [
+              ["sigma", "validate", str(rule)],
+              ["sigma", "validate-dir", str(root)],
+              ["--validate-sigma", str(rule)],
+              ["--validate-sigma-dir", str(root)],
+          ]
+          for case, condition, expected in [("invalid", "unknown_block", 3), ("valid", "selection", 0)]:
+              rule.write_text(template + condition + "\n")
+              for route in routes:
+                  proc = subprocess.run([cli, *route, "--events", str(events)], capture_output=True, text=True, timeout=30)
+                  print(json.dumps({"case": case, "route": route, "expected": expected, "returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr}))
+                  assert proc.returncode == expected
+                  if expected == 3:
+                      assert "[ERROR]" in proc.stderr and str(rule) in proc.stderr
+                      assert "Traceback" not in proc.stderr
+                  else:
+                      assert not proc.stderr
+          PY
+      - name: Install test requirements
+        shell: bash
+        run: |
+          source /tmp/shenron-cli-audit/bin/activate
+          pip install -c /tmp/shenron-constraints.txt -e '.[dev]'
+          pip check
+          python -c 'from importlib.metadata import version; assert version("pysigma") == "2.5.0"'
+          pip freeze > evidence/test-freeze.txt
+      - name: Verify regression fails on frozen source (red control)
+        if: matrix.fedora == '44'
+        shell: bash
+        run: |
+          source /tmp/shenron-cli-audit/bin/activate
+          git worktree add --detach /tmp/shenron-cli-baseline e2d23d0957f33272b809d942d133cc9e7c8e1fbc
+          cp tests/test_sigma_cli_contract.py /tmp/shenron-cli-baseline/tests/
+          export RED_XML="$GITHUB_WORKSPACE/evidence/baseline-red.xml"
+          cd /tmp/shenron-cli-baseline
+          python -c 'from pathlib import Path; from core.cli.commands import sigma; assert Path(sigma.__file__).resolve().is_relative_to(Path.cwd())'
+          set +e
+          python -m pytest tests/test_sigma_cli_contract.py -o addopts='' -q -k invalid_condition_exit --junitxml="$RED_XML"
+          status=$?
+          set -e
+          test "$status" -eq 1
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          cases = ET.parse(os.environ["RED_XML"]).findall(".//testcase")
+          assert len(cases) == 8, len(cases)
+          for case in cases:
+              fail = case.find("failure")
+              assert fail is not None, case.attrib
+              assert "assert 0 == 3" in (fail.get("message", "") + (fail.text or "")), case.attrib
+          print("Verified all eight baseline regressions fail for the intended exit-code mismatch.")
+          PY
+      - name: Full source test suite (green control)
+        shell: bash
+        run: |
+          source /tmp/shenron-cli-audit/bin/activate
+          python -m pytest tests/ -o addopts='' -q --junitxml=evidence/pytest.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fedora-${{ matrix.fedora }}-sigma-cli-contract-evidence
+          path: evidence/
