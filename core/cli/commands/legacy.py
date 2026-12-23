@@ -16,7 +16,7 @@ from core.validation.scorer import score_latest, score_by_run_id
 from core.assumptions.validator import validate_assumption, print_result as print_assumption_result
 from core.assumptions.scope import generate_scope_report, update_assumption_index
 from core.assumptions.loader import load_artifacts as load_artifact_jsonl
-from core.sigma.evaluator import evaluate_sigma_rule, print_result as print_sigma_result
+from core.sigma.evaluator import evaluate_sigma_rule
 from core.quickstart import run_quickstart
 from core.validation.history import (record_validation, load_history,
     print_history, compare_history, print_comparison)
@@ -340,33 +340,16 @@ def _legacy_dispatch():
         )
         print(f"  [+] HTML report: {out}")
     elif getattr(args, 'validate_sigma', None):
-        rule_path   = args.validate_sigma
-        events_path = getattr(args, 'events', None)
-        if not events_path:
-            print("  [!] --validate-sigma requires --events <jsonl>")
-        else:
-            result = evaluate_sigma_rule(rule_path, events_path)
-            print_sigma_result(result)
-            record_validation(result, 'sigma')
+        from core.cli.commands.sigma import validate_rule
+        if not args.events:
+            p.error("--validate-sigma requires --events <jsonl>")
+        # Legacy evaluation has always used the evaluator's strict default.
+        validate_rule(args.validate_sigma, args.events, "strict")
     elif getattr(args, 'validate_sigma_dir', None):
-        events_path = getattr(args, 'events', None)
-        if not events_path:
-            print("  [!] --validate-sigma-dir requires --events <jsonl>")
-        else:
-            from pathlib import Path as _P
-            rules = sorted(_P(args.validate_sigma_dir).rglob('*.yml'))
-            if not rules:
-                print(f"  [!] No .yml files in {args.validate_sigma_dir}")
-            else:
-                print(f"\n  Evaluating {len(rules)} rule(s)\n")
-                counts = {}
-                for rp in rules:
-                    r = evaluate_sigma_rule(str(rp), events_path)
-                    v = r.verdict.value
-                    counts[v] = counts.get(v, 0) + 1
-                    mark = {"TRIGGERED":"+","PARTIAL":"~","NOT_TRIGGERED":"-","UNSUPPORTED":"?"}.get(v," ")
-                    print(f"  [{mark}] {v:15s}  {r.rule_title}")
-                print(f"\n  Summary: {counts}\n")
+        from core.cli.commands.sigma import validate_directory
+        if not args.events:
+            p.error("--validate-sigma-dir requires --events <jsonl>")
+        validate_directory(args.validate_sigma_dir, args.events, "strict")
     elif getattr(args, 'compare_assumptions', None):
         events_path = getattr(args, 'events', None)
         yamls = args.compare_assumptions
