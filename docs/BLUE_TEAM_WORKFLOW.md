@@ -60,6 +60,16 @@ Verdicts:
 - `PARTIAL` — some detection conditions matched
 - `NOT_TRIGGERED` — rule did not match
 - `UNSUPPORTED` — rule depends on fields not present in SHENRON artifacts
+- `ERROR` — the rule could not be evaluated; do not interpret as a valid non-match.
+
+For the two `sigma validate` commands and their legacy `--validate-sigma`
+/ `--validate-sigma-dir` flags, exit status 0 means evaluation completed (not
+that a rule triggered). Status 3 means a rule evaluation or known input error;
+status 1 means a rule directory contains no `.yml` files; status 2 is argument
+usage failure. A directory evaluation continues after a returned ERROR verdict,
+prints the summary, and exits 3; unreadable or invalid inputs abort with status 3.
+The modern CLI defaults to tolerant matching and the legacy flags retain strict
+matching. This contract does not change the separate `shenron validate` command.
 
 ## Step 5 — Export for your SIEM
 
