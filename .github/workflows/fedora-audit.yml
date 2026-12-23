@@ -29,7 +29,7 @@ jobs:
           python3 --version | tee evidence/python.txt
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD | tee evidence/source.txt
-          for dep in pyyaml pysigma requests; do
+          for dep in pyyaml pysigma requests packaging pyparsing jinja2 types-pyyaml diskcache-community jq google-re2 poetry-core; do
             echo "=== $dep ==="
             dnf repoquery --whatprovides "python3dist($dep)"
           done | tee evidence/rpm-candidates.txt
