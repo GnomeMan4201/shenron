@@ -27,6 +27,7 @@ jobs:
           mkdir -p evidence
           cat /etc/os-release | tee evidence/os-release.txt
           python3 --version | tee evidence/python.txt
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD | tee evidence/source.txt
           for dep in pyyaml pysigma requests; do
             echo "=== $dep ==="
