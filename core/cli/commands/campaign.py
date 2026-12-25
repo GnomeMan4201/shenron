@@ -59,7 +59,8 @@ def handle(args):
     if getattr(args, "stress_test", False):
         from core.brittleness.scorer import BrittlenessScorer
 
-        sigma_dir = "sigma/rules"
+        from core.resources import resource_path
+        sigma_dir = resource_path("sigma/rules")
         if not os.path.exists(sigma_dir):
             print("  [!] Sigma rules directory not found for stress test. Skipping.")
             return

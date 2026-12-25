@@ -106,7 +106,8 @@ def _handle_doctor(args):
             duration_hours=0,
             events=events,
         )
-        sigma_dir = "sigma/rules"
+        from core.resources import resource_path
+        sigma_dir = resource_path("sigma/rules")
         if not _os.path.exists(sigma_dir):
             print("  [!] Sigma rules dir not found. Cannot score.")
             return

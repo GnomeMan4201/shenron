@@ -36,11 +36,12 @@ def run(args):
 
 def _run_bundle(args):
     from core.audit.bundle import run_audit_bundle
+    from core.resources import resource_path
 
     result = run_audit_bundle(
         events_path     = args.events,
-        rules_dir       = args.rules,
-        assumptions_dir = args.assumptions,
+        rules_dir       = resource_path(args.rules),
+        assumptions_dir = resource_path(args.assumptions),
         out_dir         = args.out,
         verbose         = not args.quiet,
     )

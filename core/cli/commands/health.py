@@ -22,6 +22,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core.resources import resource_path, script_path
+
 
 WIDTH = 70
 DIVIDER = " " + "=" * WIDTH
@@ -53,7 +55,7 @@ def _run_doctor(events_path: str = None) -> tuple[bool, str]:
     """Run doctor check and return (passed, summary)."""
     import subprocess
     try:
-        cmd = [sys.executable, "shenron.py", "doctor"]
+        cmd = [sys.executable, script_path("shenron.py"), "doctor"]
         if events_path:
             cmd += ["--events", events_path]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -107,7 +109,7 @@ def _run_validate_all() -> tuple[bool, str]:
             failed = []
 
             for category, assumption_path in CATEGORY_ASSUMPTIONS.items():
-                if not Path(assumption_path).exists():
+                if not Path(resource_path(assumption_path)).exists():
                     failed.append(f"{category}(no file)")
                     continue
 
