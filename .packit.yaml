@@ -1,0 +1,13 @@
+# RPM builds for pull requests: https://packit.dev/docs/configuration
+specfile_path: packaging/shenron.spec
+upstream_package_name: shenron
+downstream_package_name: shenron
+upstream_tag_template: v{version}
+
+jobs:
+  - job: copr_build
+    trigger: pull_request
+    targets:
+      - fedora-stable-x86_64
+      # CentOS Stream 10 plus EPEL, which the test suite needs for python3-faker
+      - epel-10-x86_64
