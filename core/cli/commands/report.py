@@ -64,7 +64,8 @@ def _handle_html(args):
     report_data["findings"]       = findings[:50]
 
     sigma_results = []
-    sigma_dir = Path("sigma/rules")
+    from core.resources import resource_path
+    sigma_dir = Path(resource_path("sigma/rules"))
     if sigma_dir.exists() and Path(events_path).exists():
         for rp in sorted(sigma_dir.rglob("*.yml")):
             r = evaluate_sigma_rule(str(rp), events_path)
@@ -72,7 +73,7 @@ def _handle_html(args):
 
     assumption_results = []
     assumption_exclusions = []
-    assumption_dir = Path("assumptions/examples")
+    assumption_dir = Path(resource_path("assumptions/examples"))
     if assumption_dir.exists() and Path(events_path).exists():
         for ap in sorted(assumption_dir.glob("*.yaml")):
             exclusion = documented_builtin_legacy_exclusion(ap, assumption_dir)

@@ -7,10 +7,12 @@ All notable changes to SHENRON are documented here.
 ## [Unreleased] — current main
 
 ### Fixed
+- Commands that read bundled Sigma rules, assumptions, scoring config or the manifest now work outside a checkout; a copy in the current directory still takes precedence
 - Out-of-scope (absence) checks no longer pass when a prohibited technique is written as a whitespace-padded ID, a sub-technique of a prohibited parent, or in the demo corpus's `mitre_technique` field; duplicate JSON keys, wrong-case evidence field names and malformed technique IDs are now input errors instead of being ignored
 - Graph evidence passed as `.json` is qualified the same way as JSONL evidence, and evidence field names written with invisible, compatibility-form or repeated separator characters are rejected instead of ignored
 
 ### Added
+- RPM spec and Packit configuration for Fedora and CentOS Stream 10; pySigma is bundled because neither distribution packages it
 - Reproducible CI dependency constraints with `pip check` across test, safety, drift, assumption, wheel-install, and release-validation paths
 - A Python 3.10 minimum-dependency compatibility lane that installs the declared dependency floors explicitly and runs the full test suite
 

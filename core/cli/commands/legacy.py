@@ -313,7 +313,8 @@ def _legacy_dispatch():
 
         # Sigma results
         sigma_results = []
-        sigma_dir = _Path("sigma/rules")
+        from core.resources import resource_path
+        sigma_dir = _Path(resource_path("sigma/rules"))
         if sigma_dir.exists() and _Path(events_path).exists():
             for rp in sorted(sigma_dir.rglob("*.yml")):
                 r = evaluate_sigma_rule(str(rp), events_path)
@@ -322,7 +323,7 @@ def _legacy_dispatch():
         # Assumption results
         assumption_results = []
         assumption_exclusions = []
-        assumption_dir = _Path("assumptions/examples")
+        assumption_dir = _Path(resource_path("assumptions/examples"))
         if assumption_dir.exists() and _Path(events_path).exists():
             for ap in sorted(assumption_dir.glob("*.yaml")):
                 exclusion = documented_builtin_legacy_exclusion(ap, assumption_dir)
@@ -516,7 +517,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break
@@ -569,7 +571,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break
@@ -619,7 +622,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break

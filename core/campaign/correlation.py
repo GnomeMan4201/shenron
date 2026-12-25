@@ -193,6 +193,8 @@ class CorrelationBrittlenessScorer:
         import os
         try:
             import yaml
+            from core.resources import resource_path
+            config_path = resource_path(config_path)
             if os.path.exists(config_path):
                 with open(config_path) as f:
                     cfg = yaml.safe_load(f)

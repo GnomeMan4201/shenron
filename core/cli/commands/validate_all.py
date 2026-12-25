@@ -18,6 +18,8 @@ import tempfile
 from pathlib import Path
 from datetime import datetime, timezone
 
+from core.resources import resource_path, script_path
+
 # Category → assumption file mapping
 CATEGORY_ASSUMPTIONS = {
     "persistence": "assumptions/examples/persistence_coverage.yaml",
@@ -46,7 +48,7 @@ def _run_category_scoped(category: str, scoped_path: str, seed=None) -> bool:
     env = os.environ.copy()
     env["SHENRON_SCOPED_LOG"] = scoped_path
 
-    command = [sys.executable, "shenron.py", "--run", category]
+    command = [sys.executable, script_path("shenron.py"), "--run", category]
     if seed is not None:
         command.extend(["--seed", str(seed)])
     result = subprocess.run(
@@ -61,7 +63,7 @@ def _run_category_scoped(category: str, scoped_path: str, seed=None) -> bool:
 def _validate_assumption(assumption_path: str, events_path: str):
     """Run assumption validation and return AssumptionResult."""
     from core.assumptions.validator import validate_assumption
-    return validate_assumption(assumption_path, events_path)
+    return validate_assumption(resource_path(assumption_path), events_path)
 
 
 def _status_str(result) -> str:
@@ -106,7 +108,7 @@ def cmd_validate_all(args):
         scoped_path = str(out_dir / f"shenron_{category}.jsonl")
 
         # Check assumption file exists
-        if not Path(assumption_path).exists():
+        if not Path(resource_path(assumption_path)).exists():
             print(f"  [?] {category:<15} assumption file not found: {assumption_path}")
             results.append((category, "NO_ASSUMPTION", 0, 0, assumption_path))
             all_supported = False
