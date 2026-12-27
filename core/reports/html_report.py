@@ -78,6 +78,66 @@ def _verdict_class(v: str) -> str:
     return ""
 
 
+# Label, then every field that states it and the value a safe record must hold.
+_SAFETY_CHECKS = (
+    ("simulation_only: true", {"simulation_only": True}),
+    ("executable: false", {"executable": False}),
+    ("no payload present", {"payload_present": False, "no_payload_present": True}),
+    ("no network connection", {"network_connection": False, "network_calls_made": False}),
+    ("no process spawned", {"subprocess_spawned": False, "processes_spawned": False}),
+)
+
+
+def assess_safety(artifacts: list) -> dict:
+    """Summarise what the records declare about safety.
+
+    UNSAFE if any record contradicts a check, NOT VERIFIED without records,
+    INCOMPLETE if a record omits simulation_only or executable, otherwise PASS.
+    """
+    checks = {label: {"unsafe": 0, "undeclared": 0} for label, _ in _SAFETY_CHECKS}
+    violations = []
+    for index, record in enumerate(artifacts, 1):
+        nested = record.get("safety")
+        sources = [record, nested if isinstance(nested, dict) else {}]
+        for label, wanted in _SAFETY_CHECKS:
+            stated = [src[k] is v for src in sources for k, v in wanted.items()
+                      if src.get(k) is not None]
+            if not stated:
+                checks[label]["undeclared"] += 1
+            elif not all(stated):
+                checks[label]["unsafe"] += 1
+                violations.append(f"record {index}: {label}")
+    required = [checks[label]["undeclared"] for label, _ in _SAFETY_CHECKS[:2]]
+    verdict = ("UNSAFE" if violations else "NOT VERIFIED" if not artifacts
+               else "INCOMPLETE" if any(required) else "PASS")
+    return {"verdict": verdict, "violations": violations, "checks": checks,
+            "records": len(artifacts)}
+
+
+def _safety_rows(safety: dict) -> str:
+    rows = ""
+    for label, counts in safety.get("checks", {}).items():
+        if counts["unsafe"]:
+            css, text = "safety-fail", f"&#10007; {counts['unsafe']} record(s) contradict this"
+        elif not safety.get("records"):
+            css, text = "warn", "no records"
+        elif counts["undeclared"]:
+            css, text = "warn", f"{counts['undeclared']} of {safety['records']} record(s) do not say"
+        else:
+            css, text = "safety-ok", "&#10003; declared by every record"
+        rows += f"<tr><td>{escape(label)}</td><td class=\"{css}\">{text}</td></tr>"
+    return rows
+
+
+def _joined(value) -> str:
+    return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
+
+
+def _e(value) -> str:
+    """Escape evidence text: JSONL and rule files may come from untrusted sources."""
+    return escape(str(value))
+
+
 def generate_html_report(
     report_data: dict,
     output_path: str = None,
@@ -102,7 +162,7 @@ def generate_html_report(
     mitre    = report_data.get("mitre_coverage", {})
 
     safe_verdict  = safety.get("verdict", "UNKNOWN")
-    safe_class    = "safety-ok" if safe_verdict not in ("UNSAFE",) else "safety-fail"
+    safe_class    = "safety-ok" if safe_verdict == "PASS" else "safety-fail"
     cov_score     = coverage.get("score", 0)
     cov_verdict   = coverage.get("verdict", "UNKNOWN")
 
@@ -112,9 +172,9 @@ def generate_html_report(
     sections.append(f"""
     <h1>SHENRON Detection Report</h1>
     <div class="meta">
-        Run ID: <span class="mono">{run_id}</span> &nbsp;|&nbsp;
-        Campaign: <span class="mono">{campaign}</span> &nbsp;|&nbsp;
-        Generated: {ts} UTC
+        Run ID: <span class="mono">{_e(run_id)}</span> &nbsp;|&nbsp;
+        Campaign: <span class="mono">{_e(campaign)}</span> &nbsp;|&nbsp;
+        Generated: {_e(ts)} UTC
     </div>
     """)
 
@@ -124,9 +184,9 @@ def generate_html_report(
     <div class="card">
         <table>
             <tr><th>Safety Verdict</th>
-                <td class="{safe_class}">{safe_verdict}</td></tr>
+                <td class="{safe_class}">{_e(safe_verdict)}</td></tr>
             <tr><th>Coverage Score</th>
-                <td class="{_verdict_class(cov_verdict)}">{cov_score:.1%} — {cov_verdict}</td></tr>
+                <td class="{_verdict_class(cov_verdict)}">{cov_score:.1%} — {_e(cov_verdict)}</td></tr>
             <tr><th>Findings</th><td>{len(findings)}</td></tr>
             <tr><th>MITRE Techniques</th><td>{len(mitre)}</td></tr>
         </table>
@@ -140,15 +200,10 @@ def generate_html_report(
     <div class="card">
         <table>
             <tr><th>Check</th><th>Result</th></tr>
-            <tr><td>simulation_only</td>
-                <td class="safety-ok">&#10003; enforced</td></tr>
-            <tr><td>executable: false</td>
-                <td class="safety-ok">&#10003; enforced</td></tr>
-            <tr><td>no_payload_present</td>
-                <td class="safety-ok">&#10003; enforced</td></tr>
+            {_safety_rows(safety)}
             <tr><td>Violations</td>
                 <td class="{'safety-fail' if violations else 'safety-ok'}">
-                    {len(violations)} {'&#9888; UNSAFE' if violations else '&#10003; clean'}
+                    {len(violations)}{' &#9888;' if violations else ''}
                 </td></tr>
         </table>
     </div>
@@ -160,14 +215,14 @@ def generate_html_report(
         for f in findings:
             layer   = f.get("layer", "")
             phase   = f.get("phase", "")
-            signals = ", ".join(f.get("detection_opportunities", []))
-            techs   = ", ".join(f.get("mitre_techniques", []))
+            signals = _joined(f.get("detection_opportunities", []))
+            techs   = _joined(f.get("mitre_techniques", []))
             rows += f"""
             <tr>
-                <td class="mono">{layer}</td>
-                <td class="mono">{phase}</td>
-                <td class="mono">{techs}</td>
-                <td class="mono">{signals[:80]}{'...' if len(signals)>80 else ''}</td>
+                <td class="mono">{_e(layer)}</td>
+                <td class="mono">{_e(phase)}</td>
+                <td class="mono">{_e(techs)}</td>
+                <td class="mono">{_e(signals[:80])}{'...' if len(signals)>80 else ''}</td>
             </tr>"""
         sections.append(f"""
         <h2>Findings ({len(findings)})</h2>
@@ -185,7 +240,7 @@ def generate_html_report(
         rows = ""
         for tech, data in sorted(mitre.items()):
             count = data.get("count", data) if isinstance(data, dict) else data
-            rows += f"<tr><td class='mono'>{tech}</td><td>{count}</td></tr>"
+            rows += f"<tr><td class='mono'>{_e(tech)}</td><td>{_e(count)}</td></tr>"
         sections.append(f"""
         <h2>MITRE Coverage ({len(mitre)} techniques)</h2>
         <div class="card">
@@ -204,10 +259,10 @@ def generate_html_report(
             vc   = _verdict_class(v)
             rows += f"""
             <tr>
-                <td class="mono">{r.get('rule_id','')}</td>
-                <td>{r.get('rule_title','')}</td>
-                <td class="{vc}">{v}</td>
-                <td>{r.get('triggered_count', 0)}</td>
+                <td class="mono">{_e(r.get('rule_id',''))}</td>
+                <td>{_e(r.get('rule_title',''))}</td>
+                <td class="{vc}">{_e(v)}</td>
+                <td>{_e(r.get('triggered_count', 0))}</td>
             </tr>"""
         sections.append(f"""
         <h2>Sigma Rule Validation ({len(sigma_results)} rules)</h2>
@@ -228,12 +283,12 @@ def generate_html_report(
             vc = _verdict_class(v)
             rows += f"""
             <tr>
-                <td class="mono">{r.get('assumption_id','')}</td>
-                <td class="{vc}">{v}</td>
+                <td class="mono">{_e(r.get('assumption_id',''))}</td>
+                <td class="{vc}">{_e(v)}</td>
                 <td>{r.get('supported_count',0)}</td>
                 <td>{r.get('unsupported_count',0)}</td>
                 <td class="mono" style="font-size:0.8rem">
-                    {', '.join(r.get('out_of_scope_violations',[]))}</td>
+                    {_e(', '.join(map(str, r.get('out_of_scope_violations',[]))))}</td>
             </tr>"""
         sections.append(f"""
         <h2>Assumption Validation ({len(assumption_results)} assumptions)</h2>
@@ -278,7 +333,7 @@ def generate_html_report(
         for r in assumption_results:
             sc = r.get("safe_conclusion", "")
             if sc:
-                conclusions.append(f"<p style='margin-bottom:0.5rem'>{sc}</p>")
+                conclusions.append(f"<p style='margin-bottom:0.5rem'>{_e(sc)}</p>")
     if conclusions:
         sections.append(f"""
         <h2>Safe Conclusion</h2>
@@ -300,7 +355,7 @@ def generate_html_report(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SHENRON Report — {run_id}</title>
+<title>SHENRON Report — {_e(run_id)}</title>
 <style>{CSS}</style>
 </head>
 <body>

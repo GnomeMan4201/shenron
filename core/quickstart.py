@@ -16,7 +16,7 @@ def run_quickstart(out_dir=None, verbose=True):
     from core.sigma.evaluator import evaluate_sigma_rule
     from core.assumptions.validator import validate_assumption
     from core.assumptions.legacy import documented_builtin_legacy_exclusion
-    from core.reports.html_report import generate_html_report
+    from core.reports.html_report import assess_safety, generate_html_report
     from core.assumptions.loader import load_artifacts
     from collections import Counter
 
@@ -168,7 +168,7 @@ def run_quickstart(out_dir=None, verbose=True):
         "run_id":         "quickstart",
         "campaign_name":  "demo",
         "timestamp":      ts,
-        "safety":         {"verdict": "PASS", "violations": []},
+        "safety":         assess_safety(arts),
         "coverage":       {"score": 0.0, "verdict": "DEMO"},
         "findings":       [a for a in arts if a.get("detection_opportunities")][:50],
         "mitre_coverage": {t: {"count": n} for t, n in mitre.items()},
