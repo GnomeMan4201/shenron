@@ -81,7 +81,7 @@ SHENRON documents what adversarial activity looks like from a defender's perspec
 
 ## Why I built it this way
 
-I have been doing independent security research for a few years, self-taught, working primarily in Python and bash on a mid-grade laptop and an Android smartphone. I am interested in the defensive side — specifically in the gap between "we have detection rules" and "we have validated that our detection rules fire on realistic telemetry."
+I have been doing independent security research for a few years, self-taught, working primarily in Python and bash. I am interested in the defensive side — specifically in the gap between "we have detection rules" and "we have validated that our detection rules fire on realistic telemetry."
 
 That gap is large. Most SIEM rules have never been tested against realistic adversarial event sequences. You find out they do not work when something real happens.
 

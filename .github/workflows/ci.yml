@@ -100,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - uses: actions/checkout@v7
@@ -229,6 +229,24 @@ jobs:
           pip install -c constraints/ci.txt dist/*.whl
           python -m pip check
           shenron --help
+
+      - name: Use the installed package outside the repository
+        run: bash scripts/check_installed_wheel.sh "$(command -v shenron)" sigma/rules
+
+  release-gates:
+    name: Release gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -c constraints/ci.txt -e .[dev]
+      - name: Run every gate; a skipped or missing test counts as a failure
+        run: python3 scripts/check_release_gates.py
 
   drift:
     name: MITRE ATT&CK drift check

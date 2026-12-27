@@ -69,8 +69,8 @@ def handle(args):
         from core.resources import resource_path
         sigma_dir = resource_path("sigma/rules")
         if not os.path.exists(sigma_dir):
-            print("  [!] Sigma rules directory not found for stress test. Skipping.")
-            return
+            print(f"  [ERROR] The stress test did not run: no Sigma rules at {sigma_dir}", file=sys.stderr)
+            sys.exit(3)
 
         scorer = BrittlenessScorer(sigma_dir)
         report = scorer.score_campaign(campaign)

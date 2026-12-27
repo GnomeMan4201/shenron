@@ -9,6 +9,7 @@
 import hashlib
 import random
 from datetime import datetime, timezone
+from core.engine.layer_log import write_events
 from core.engine.payload_registry import register_payload
 
 MITRE_TECHNIQUES = ["T1027", "T1620", "T1036"]
@@ -120,6 +121,7 @@ def main():
         "no_payload_present": True,
     })
 
+    events = write_events(events)
     print(f"  [SHENRON]     signature_mutation_sim")
     print(f"  [TECHNIQUE]   {', '.join(MITRE_TECHNIQUES)}")
     print(f"  [BEHAVIOR]    polymorphic_mutation_sim x{num_cycles} cycles")

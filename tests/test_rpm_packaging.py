@@ -44,8 +44,8 @@ def test_documented_demo_audit_failure_is_real(tmp_path):
     assert f"of its {len(records)} events" in GUIDE
     result = _audit(DEMO, tmp_path)
     assert result.returncode != 0
-    assert "Safety: FAIL (10 violations)" in result.stdout
-    assert "Safety: FAIL (10 violations)" in GUIDE
+    assert "Safety: INCOMPLETE (10 of 50 records do not pass)" in result.stdout
+    assert "Safety: INCOMPLETE (10 of 50 records do not pass)" in GUIDE
 
 
 @pytest.mark.parametrize("seed,code,wording", [

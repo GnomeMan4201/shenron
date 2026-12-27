@@ -13,6 +13,7 @@ from core.reports.evidence import (
     load_artifacts, verify_safety, get_campaign_runs,
     group_artifacts_by_layer, build_report_from_run,
 )
+from core.safety.contract import make_safe_record_fields
 from core.reports.markdown import (
     render_markdown, write_report, REQUIRED_SECTIONS
 )
@@ -92,7 +93,7 @@ def test_shenron_report_to_dict_has_required_keys():
 
 def test_safety_verification_passes_all_safe():
     sv = SafetyVerification()
-    arts = [_safe_artifact() for _ in range(5)]
+    arts = [_safe_artifact(safety=make_safe_record_fields()) for _ in range(5)]
     sv.evaluate(arts)
     assert sv.all_passed is True
     assert len(sv.violations) == 0
@@ -197,9 +198,14 @@ def test_get_campaign_runs_returns_empty_for_empty_timeline():
     assert get_campaign_runs([]) == []
 
 def test_verify_safety_passes_all_safe_artifacts():
-    arts = [_safe_artifact() for _ in range(10)]
+    arts = [_safe_artifact(safety=make_safe_record_fields()) for _ in range(10)]
     sv = verify_safety(arts)
     assert sv.all_passed is True
+
+
+def test_verify_safety_does_not_pass_records_without_the_full_contract():
+    sv = verify_safety([_safe_artifact()])
+    assert (sv.verdict, sv.all_passed, sv.violations) == ("INCOMPLETE", False, [])
 
 def test_verify_safety_fails_closed_on_missing_simulation_only():
     arts = [{"artifact_id": "x", "executable": False}]

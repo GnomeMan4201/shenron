@@ -38,7 +38,7 @@ check "both licenses are installed" sh -c 'test "$(rpm -qL shenron | wc -l)" -eq
 # What the guide says works
 check "quickstart" shenron quickstart
 check "campaign" shenron campaign --scenario apt29-style --output campaign.jsonl
-check "campaign evidence passes the audit" shenron audit bundle --events campaign.jsonl --out audit
+check "campaign evidence is audited when allowed" prints "Safety: INCOMPLETE" shenron audit bundle --events campaign.jsonl --out audit --allow-incomplete
 check "passing seed" shenron --validate-all-assumptions --seed 2026110500 --scope-dir scoped
 check "failing seed fails and prints its replay command" fails_with "--seed 2026110506" shenron --validate-all-assumptions --seed 2026110506 --scope-dir scoped-negative
 check "scenario" shenron --scenario recon_to_exfil
@@ -49,7 +49,6 @@ check "a run without evidence is not a pass" prints "Safety contract: NOT VERIFI
 echo '{"layer":"<script>alert(1)</script>","simulation_only":true,"executable":true}' >unsafe.jsonl
 check "HTML report flags unsafe evidence" prints "Safety: UNSAFE" shenron report html --events unsafe.jsonl
 check "HTML report escapes evidence" sh -c "ls reports/*.html && ! grep -l '<script>alert' reports/*.html"
-check "campaign evidence passes --verify-safety" shenron --verify-safety campaign.jsonl
 check "run all, 61 layers" prints "61 ok  |  0 failed" shenron run all
 check "doctor" shenron doctor
 valid_json() { "$@" 2>/dev/null | python3 -c 'import json, sys; json.load(sys.stdin)'; }
@@ -78,7 +77,21 @@ for example in /usr/share/shenron/scenarios/examples/*.json; do
     check "example $(basename "$example")" shenron --scenario "$example"
 done
 
+all_layers_clean() {
+    python3 - "$SHENRON_HOME/logs/layer_executions.jsonl" <<'PY'
+import json, sys
+runs = [json.loads(line) for line in open(sys.argv[1])]
+unsafe = [r["layer"] for r in runs if not r["completed"] or any(r.get("observed", r.get("attempted")).values())]
+assert len({r["layer"] for r in runs}) == 61 and not unsafe, unsafe
+PY
+}
+check "all 61 layers were observed without prohibited actions" all_layers_clean
+check "version" prints "shenron 0.4.5" shenron --version
+
 # What the guide says fails
+check "campaign evidence is refused by default" fails_with "add --allow-incomplete" shenron audit bundle --events campaign.jsonl --out audit-refused
+check "campaign evidence is not called verified" fails_with "[VERDICT]     INCOMPLETE" shenron --verify-safety campaign.jsonl
+check "--validate below PASS exits 1" exits 1 shenron --validate
 check "missing evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/shenron/sigma/rules --events missing.jsonl
 echo '{broken' >corrupt.jsonl
 check "corrupt evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/shenron/sigma/rules --events corrupt.jsonl
@@ -86,10 +99,10 @@ check "unknown scenario exits 3" exits 3 shenron validate --rules /usr/share/she
 mkdir badconfig; echo 'brittleness: [broken' >badconfig/shenron.config.yml
 check "broken configuration exits 3" exits 3 sh -c 'cd badconfig && shenron campaign --scenario apt29-style --stress-test'
 check "doctor without evidence exits 1" exits 1 env SHENRON_HOME="$work/empty" shenron doctor
-check "bundled demo fails the audit" fails_with "Safety: FAIL (10 violations)" shenron audit bundle --events "$demo" --out demo-audit
+check "bundled demo fails the audit" fails_with "Safety: INCOMPLETE (10 of 50 records do not pass)" shenron audit bundle --events "$demo" --out demo-audit
 check "--demo needs a checkout" fails_with "generate_demo_artifacts.py" shenron --demo --out-dir demo-out
 check "--release-demo needs a checkout" fails_with "No module named 'scripts'" shenron --release-demo
-check "bundled demo fails --verify-safety" fails_with "[VERDICT]     FAIL" shenron --verify-safety "$demo"
-check "bundled demo fails artifact verify" fails_with "[VERDICT]     FAIL" shenron artifact verify "$demo"
+check "bundled demo fails --verify-safety" fails_with "[VERDICT]     INCOMPLETE" shenron --verify-safety "$demo"
+check "bundled demo fails artifact verify" fails_with "[VERDICT]     INCOMPLETE" shenron artifact verify "$demo"
 
 exit "$failed"

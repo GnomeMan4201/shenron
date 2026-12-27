@@ -1,0 +1,112 @@
+{
+  "status_values": [
+    "supported",
+    "unsupported",
+    "not reproducible",
+    "not reproduced",
+    "incorrect for v0.1.0 to v0.4.1"
+  ],
+  "articles": [
+    {
+      "file": "docs/devto_apt_kill_chain.md",
+      "sha256": "9f036fbdae1e94c50f4de726d463de97a98dbcf231390092595236a0d14e5b79",
+      "url": "https://dev.to/gnomeman4201/running-a-full-multi-stage-intrusion-simulation-every-detection-fired-3lk9",
+      "claims": [
+        {
+          "claim": "Every detection fired",
+          "status": "unsupported",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md",
+            "docs/assurance/reproduce_zero_evidence.sh"
+          ]
+        },
+        {
+          "claim": "25/25, 100.0%, PASS",
+          "status": "unsupported",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md",
+            "docs/assurance/reproduce_zero_evidence.sh"
+          ]
+        },
+        {
+          "claim": "339 synthetic telemetry events",
+          "status": "not reproducible",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "docs/devto_launch_article.md",
+      "sha256": "36561ac4fb61e947cc72996fd98a3b6ac11902f0a6190dc7b73de2ae6af670c6",
+      "url": "https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6",
+      "claims": [
+        {
+          "claim": "31/31, 100.0%, PASS",
+          "status": "unsupported",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md",
+            "docs/assurance/reproduce_launch_score.sh"
+          ]
+        },
+        {
+          "claim": "v0.1.0 PASS verdict",
+          "status": "unsupported",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md",
+            "docs/assurance/reproduce_launch_score.sh"
+          ]
+        },
+        {
+          "claim": "SHENRON contains no real network connections, subprocesses, shell execution or outside file writes",
+          "status": "incorrect for v0.1.0 to v0.4.1",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "docs/articles/devto_v033_release.md",
+      "sha256": "0960966b0fa03e583ce2416add7a712017ebb53d0043d63540ff388a4bf5c66d",
+      "url": "https://dev.to/gnomeman4201/shenron-v033-from-telemetry-generator-to-blue-team-reasoning-instrument-2k91",
+      "claims": [
+        {
+          "claim": "v0.3.3 PASS verdict",
+          "status": "unsupported",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md"
+          ]
+        },
+        {
+          "claim": "45.0%, FAIL in the assumption example",
+          "status": "not reproduced",
+          "evidence": [
+            "docs/assurance/HISTORICAL_IMPACT.md"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "docs/articles/shenron-durability-review-devto.md",
+      "sha256": "f920c8d388be74774c5a29f998a8815c0453895d9c8a4cd5a142fb363d73e377",
+      "url": null,
+      "claims": [
+        {
+          "claim": "4 of 28 rules fire on the demo events, at commit 6810866",
+          "status": "supported",
+          "evidence": [
+            "docs/report/VERIFICATION.md"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "docs/articles/devto_v02_release_article_seed.md",
+      "sha256": "d70542b0d7be806ffe77c2d992ac3228672c2734598247ae99180f06b95cfc14",
+      "url": null,
+      "claims": []
+    }
+  ]
+}

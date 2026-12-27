@@ -19,6 +19,9 @@ def register(subparsers):
                         help="assumption YAMLs directory (default: assumptions/examples)")
     bundle.add_argument("--out",         default="reports/audit_bundle", metavar="DIR",
                         help="output directory (default: reports/audit_bundle)")
+    bundle.add_argument("--allow-incomplete", action="store_true",
+                        help="build the bundle from evidence whose safety contract is INCOMPLETE or "
+                             "UNVERIFIED, and label it so; FAIL is never allowed")
     bundle.add_argument("--quiet",       action="store_true",
                         help="suppress progress output")
 
@@ -44,6 +47,7 @@ def _run_bundle(args):
         assumptions_dir = resource_path(args.assumptions),
         out_dir         = args.out,
         verbose         = not args.quiet,
+        allow_incomplete = args.allow_incomplete,
     )
 
     if not result.get("ok"):

@@ -70,10 +70,3 @@ def test_exports_report_the_flag_instead_of_asserting_it(tmp_path, args):
     result = cli(tmp_path, *args, "--events", events, *extra)
     assert "WARNING: simulation_only: true on 1 of 2 records" in result.stdout
     assert "No real adversarial activity" not in result.stdout
-
-
-def test_campaign_marks_contracts_it_added_itself(tmp_path):
-    out = tmp_path / "c.jsonl"
-    assert cli(tmp_path, "campaign", "--scenario", "supply-chain", "--output", out).returncode == 0
-    records = [json.loads(line) for line in out.read_text().splitlines()]
-    assert any(r.get("safety_source") == "campaign-builder" for r in records)

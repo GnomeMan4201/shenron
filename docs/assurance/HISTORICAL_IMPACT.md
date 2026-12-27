@@ -2,7 +2,7 @@
 
 Which earlier SHENRON results can still be relied on. Measured 2026-12-26.
 
-**No original report, article or artifact was changed.** Corrections belong in new, dated notes that link to the original.
+**No original result was changed.** One sentence naming the author's personal equipment was removed from `docs/devto_launch_article.md` at the author's request; it had no bearing on any result. Corrections belong in new, dated notes that link to the original.
 
 ## Main finding
 
@@ -21,7 +21,7 @@ This does not show the detections would have failed. It shows the published figu
 
 Counting only what the telemetry contained, the same scenario gives 1 full match, 6 or 7 partial matches and 17 or 18 misses out of 25, or 16% to 18%, FAIL. Four runs at `61e4f6c` and six on current `main` agree. In the published result, 24 of the 25 matches came from the manifest.
 
-`--validate` compares expected signal names with telemetry fields. It never runs a detection rule, so no result from it shows that a detection fired.
+This is signal-name matching coverage, not detection effectiveness. `--validate` compares expected signal names with telemetry fields. It never runs a detection rule, so no result from it shows that a detection fired.
 
 ## Published results needing a correction
 
@@ -30,34 +30,42 @@ Counting only what the telemetry contained, the same scenario gives 1 full match
 | [Running a Full Multi-Stage Intrusion Simulation. Every Detection Fired.](https://dev.to/gnomeman4201/running-a-full-multi-stage-intrusion-simulation-every-detection-fired-3lk9) (`docs/devto_apt_kill_chain.md`) | 25/25, 100.0%, PASS; the headline | **Not supported** |
 | Same article | 339 events | **Unverified.** A clean run at that commit wrote 43 |
 | [Observable Adversarial Behavior, Not Portable Adversarial Procedure](https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6) (`docs/devto_launch_article.md`) | 31/31, 100.0%, PASS; v0.1.0 "PASS verdict" | **Not supported** |
-| Same article | SHENRON contains no real network connections, subprocesses or shell execution | **Incorrect for the v0.1.0 tag.** See below |
+| Same article | SHENRON contains no real network connections, subprocesses, shell execution or outside file writes | **Incorrect for v0.1.0 to v0.4.1.** See below |
 | SHENRON v0.3.3 article (`docs/articles/devto_v033_release.md`) | 45.0%, FAIL | Not affected: a different engine. Not independently reproduced |
 | Same article, footer | v0.3.3 "PASS verdict" | **Not supported.** v0.3.3 (`55e80c7`) has the same circular scorer |
 | `docs/report/index.html` | Durability results | Already verified in `docs/report/VERIFICATION.md` |
 
 The 31/31 result reproduces with no evidence: `docs/assurance/reproduce_launch_score.sh`.
 
-### Real calls in v0.1.0
+### Real behavior in v0.1.0 to v0.4.1
 
-The v0.1.0 tag (`24d4a79`, 2026-05-16) contains 4,418 Python files under `core/layers`. Static analysis finds 1,670 with calls to real process, shell or network functions such as `subprocess.Popen`, `os.system` and `socket.socket`:
+The launch article says SHENRON performs no real network connections, subprocesses, shell commands or file writes outside its log folder. That was not true of these tags.
 
-| Files | With real calls |
-|---|---|
-| Generated layer variants | 1,662 |
-| `core/layers/backups/` | 7 |
-| The 50 regular layers | 1: `phantom_thread_fabricator.py` ran `ping -c 1 127.0.0.1` through a shell |
+**Regular layers.** Of the 50 layers that `--run all` runs:
 
-Another 533 variants could not be parsed and were not checked. Which of these files could run in normal use was not established. `9ca57e5` removed them from the repository on 2026-05-18, but the tag still contains them. No such calls were found in the layers at `61e4f6c` or on `main`.
-
-For comparison, v0.4.4 on a clean log:
-
-| Scenario | Coverage | Verdict |
+| Layer | What it really did | Tags |
 |---|---|---|
-| `apt_kill_chain` | 16.0% | FAIL |
-| `basic_c2_persistence` | 23.1% | FAIL |
-| `recon_to_exfil` | 15.0% | FAIL |
+| `dragons_breath_destructor` | deleted three folders in SHENRON's home folder: `logs`, `sandbox` and `core/execution_masks` | v0.1.0 to v0.4.0 |
+| `obfuscated_skinwalker_dropper` | copied system programs into SHENRON's home folder, made them executable, and wrote shell wrappers for them. It looks for Android paths, so it does nothing on most systems | v0.1.0 to v0.3.3 |
+| `phantom_thread_fabricator` | ran `ping -c 1 127.0.0.1` through a shell, and wrote temporary files | v0.1.0 to v0.4.1 |
+| `encrypted_echo_chamber` | wrote a key and a message in SHENRON's home folder, outside its logs | v0.1.0 to v0.4.2 |
 
-These are not corrected values for the articles. The code, manifest and scoring differ between versions.
+SHENRON's home folder is `~/.shenron` when these layers run through the old loader, which rewrites their paths, and `~/SHENRON` when a file is run directly. Running the first and third layers from v0.1.0 through its own loader, in a throwaway home folder, confirmed the deletions and the `ping`. The other two rows come from reading the code.
+
+**Other files under `core/layers`.** Static analysis for process, shell and network calls:
+
+| Tags | Python files | With real calls | Could not be parsed |
+|---|---|---|---|
+| v0.1.0, v0.2.0, v0.3.0 to v0.3.3 | 4,418 | 1,670 | 533 |
+| v0.4.0, v0.4.1 | 4,405 | 1,663 | 533 |
+| v0.4.2 | 36 | 0 | 0 |
+| v0.4.4 | 55 | 0 | 0 |
+
+In v0.1.0, 1,662 of the 1,670 are generated layer variants, 7 are in `core/layers/backups/`, and 1 is a regular layer. Whether the variants could run in normal use was not established.
+
+The files were removed on 2026-05-18, but the tags still contain them. **Do not use any tag from v0.1.0 to v0.4.1.** The tags remain so that these findings can be reproduced.
+
+Static analysis can miss calls that are built indirectly. Since v0.4.5, SHENRON also observes every layer while it runs; see `docs/SAFETY_MODEL.md`.
 
 ## Committed artifacts
 
@@ -83,7 +91,7 @@ No committed artifact contains evidence invented by the campaign builder.
 
 ## Your own saved outputs
 
-Revalidate anything produced by these commands. All listed PRs merged on 2026-12-26; no tagged release contains them yet, so v0.4.4 is still affected.
+Revalidate anything produced by these commands. All listed PRs merged on 2026-12-26; v0.4.5 is the first release to contain them, so v0.4.4 and earlier are affected.
 
 | Output | Affected from | Until | Why |
 |---|---|---|---|

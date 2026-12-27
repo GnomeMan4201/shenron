@@ -383,6 +383,8 @@ def _legacy_dispatch():
             print(f'  [COVERAGE]    {cov.coverage_percent}%')
             print(f'  [SAFETY FAIL] {cov.safety_failure_count}')
             print(f'  [VERDICT]     {cov.verdict}')
+            if cov.verdict != 'PASS':
+                sys.exit(1)
 
     elif args.coverage_history:
         from core.reports.evidence import load_timeline, get_campaign_runs

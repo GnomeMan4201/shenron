@@ -9,7 +9,7 @@ Work in a directory you can write to:
 ```bash
 shenron quickstart
 shenron campaign --scenario apt29-style --output campaign.jsonl
-shenron audit bundle --events campaign.jsonl --out audit
+shenron audit bundle --events campaign.jsonl --out audit --allow-incomplete
 ```
 
 Where a README example says `python3 shenron.py`, run `shenron`.
@@ -43,13 +43,16 @@ These use developer files that the RPM does not include:
 shenron audit bundle --events /usr/share/shenron/artifacts/demo/shenron_demo_run.jsonl --out audit
 ```
 
-This stops with `Safety: FAIL (10 violations)` and a non-zero exit status. The
+This stops with `Safety: INCOMPLETE (10 of 50 records do not pass)` and a non-zero exit status. The
 file is a preserved historical record: 40 of its 50 events carry the complete
 safety metadata and 10 predate it. No event records an unsafe value. The file is
 kept unchanged rather than rewritten to pass. See `safety_verification.md` beside
 it for the field-by-field count.
 
-To see an audit pass, use the `campaign` output from the quick start.
+Campaign evidence is INCOMPLETE too. SHENRON states only what it observed while
+each layer ran, and four of the eight safety fields cannot be observed.
+`--allow-incomplete` builds the bundle anyway and labels it INCOMPLETE. It never
+accepts FAIL.
 
 `shenron --verify-safety FILE` and `shenron artifact verify FILE` check only the
 safety metadata. They exit 0 only if every line passes, so they also fail on this
@@ -62,7 +65,7 @@ Scripts can rely on these:
 | Status | Meaning |
 |---|---|
 | 0 | The command finished and its check passed. For Sigma commands, evaluation finished; it does not mean a rule triggered. |
-| 1 | A check failed: a crashed layer, an unsupported assumption, or gaps found by `doctor`. |
+| 1 | A check failed: a crashed layer, an unsupported assumption, gaps found by `doctor`, a safety verdict other than PASS, or `--validate` below PASS. |
 | 2 | The command line is wrong. |
 | 3 | Evidence, a rule or a named scenario is missing or unusable. |
 

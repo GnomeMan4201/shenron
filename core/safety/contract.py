@@ -36,7 +36,26 @@ REQUIRED_FALSE = {
 ALL_FIELDS = REQUIRED_TRUE | REQUIRED_FALSE
 
 
+# Older layers state some of these under another name and the opposite sense.
+ALIASES = {
+    "no_payload_present": ("payload_present", True),
+    "network_calls_made": ("network_connection", False),
+    "processes_spawned":  ("subprocess_spawned", False),
+}
+
+
 # ── Compliance check ─────────────────────────────────────────────────────────
+#
+# Verdicts, for one record or a whole file, from worst to best:
+#   FAIL        a declaration is invalid, or two statements contradict each other
+#   INCOMPLETE  some safety metadata, but not the full contract
+#   UNVERIFIED  no safety metadata at all, as in records from old versions
+#   PASS        a complete, valid contract. The record declares it; that is not
+#               proof of what happened. See core/safety/observer.py.
+# A file takes the worst verdict among its records. Only PASS exits 0.
+
+VERDICT_ORDER = ("FAIL", "INCOMPLETE", "UNVERIFIED", "PASS")
+
 
 def check_record(record: dict) -> dict[str, str]:
     """
@@ -44,62 +63,81 @@ def check_record(record: dict) -> dict[str, str]:
     Returns {field: "PASS"|"FAIL"|"MISSING"} for every field.
     """
     safety = record.get("safety")
-    if not isinstance(safety, dict):
-        safety = {}
+    if safety is not None and not isinstance(safety, dict):
+        return {field: "FAIL" for field in sorted(ALL_FIELDS)}
+    safety = safety or {}
+    contradicted = {field for field in ALL_FIELDS
+                    if record.get(field) is not None and record[field] is not SAFETY_CONTRACT[field]}
+    contradicted |= {field for name, (field, required) in ALIASES.items() for source in (record, safety)
+                     if source.get(name) is not None and source[name] is not required}
     results = {}
     for field in sorted(ALL_FIELDS):
         # A top-level value that contradicts the contract fails even if the
         # nested block says otherwise.
-        top_level = record.get(field)
-        if top_level is not None and top_level is not SAFETY_CONTRACT[field]:
+        if field in contradicted:
             results[field] = "FAIL"
         elif field not in safety:
             results[field] = "MISSING"
-        elif field in REQUIRED_TRUE:
-            results[field] = "PASS" if safety[field] is True else "FAIL"
         else:
-            results[field] = "PASS" if safety[field] is False else "FAIL"
+            results[field] = "PASS" if safety[field] is SAFETY_CONTRACT[field] else "FAIL"
     return results
 
 
-def verify_records(records: list[dict]) -> dict:
+def has_safety_metadata(record: dict) -> bool:
+    return record.get("safety") is not None or any(
+        record.get(name) is not None for name in (*ALL_FIELDS, *ALIASES))
+
+
+def record_verdict(record: dict, recorded_run: bool = False) -> str:
+    """
+    Return the record's verdict (see above).
+
+    recorded_run: the record came from a run this version recorded, so missing
+    metadata cannot be explained by age and is INCOMPLETE instead of UNVERIFIED.
+    """
+    results = check_record(record).values()
+    if "FAIL" in results:
+        return "FAIL"
+    if "MISSING" not in results:
+        return "PASS"
+    return "INCOMPLETE" if recorded_run or has_safety_metadata(record) else "UNVERIFIED"
+
+
+def verify_records(records: list[dict], recorded_run: bool = False) -> dict:
     """
     Verify a list of records against the safety contract.
-    Returns a summary dict suitable for reporting.
+    Returns a summary dict suitable for reporting. Never fills in missing fields.
     """
     total    = len(records)
-    passed   = 0
-    failed   = 0
     missing  = 0
+    verdicts = {name: 0 for name in VERDICT_ORDER}
     per_field: dict[str, dict] = {f: {"pass": 0, "fail": 0, "missing": 0}
                                    for f in sorted(ALL_FIELDS)}
     violations = []
 
     for i, record in enumerate(records):
         field_results = check_record(record)
-        record_ok = all(v == "PASS" for v in field_results.values())
-        if record_ok:
-            passed += 1
-        else:
-            failed += 1
+        verdict = record_verdict(record, recorded_run)
+        verdicts[verdict] += 1
+        if verdict != "PASS":
             violations.append({
-                "index":  i,
-                "layer":  record.get("layer", "unknown"),
-                "fields": {k: v for k, v in field_results.items() if v != "PASS"},
+                "index":   i,
+                "layer":   record.get("layer", "unknown"),
+                "verdict": verdict,
+                "fields":  {k: v for k, v in field_results.items() if v != "PASS"},
             })
         for field, status in field_results.items():
             per_field[field][status.lower()] += 1
         if any(v == "MISSING" for v in field_results.values()):
             missing += 1
 
-    verdict = "PASS" if failed == 0 and total > 0 else ("FAIL" if total > 0 else "NO_RECORDS")
-
     return {
         "total":      total,
-        "passed":     passed,
-        "failed":     failed,
+        "passed":     verdicts["PASS"],
+        "failed":     total - verdicts["PASS"],
         "missing":    missing,
-        "verdict":    verdict,
+        "verdicts":   verdicts,
+        "verdict":    next((name for name in VERDICT_ORDER if verdicts[name]), "NO_RECORDS"),
         "per_field":  per_field,
         "violations": violations,
     }
@@ -117,7 +155,7 @@ def verify_jsonl(path) -> dict:
         return verify_lines(f)
 
 
-def verify_lines(lines) -> dict:
+def verify_lines(lines, recorded_run: bool = False) -> dict:
     """verify_jsonl() for lines already in memory."""
     records, invalid = [], []
     for number, line in enumerate(lines, 1):
@@ -131,7 +169,7 @@ def verify_lines(lines) -> dict:
             records.append(record)
         else:
             invalid.append(number)
-    result = verify_records(records)
+    result = verify_records(records, recorded_run)
     result["invalid_lines"] = invalid
     if invalid:
         result["verdict"] = "FAIL"
@@ -141,6 +179,9 @@ def verify_lines(lines) -> dict:
 def make_safe_record_fields() -> dict:
     """Return a fresh copy of the safety contract for embedding in a record."""
     return SAFETY_CONTRACT.copy()
+
+
+DECLARED = "what the records say about themselves, not observed behavior"
 
 
 # ── Report formatting ─────────────────────────────────────────────────────────
@@ -153,15 +194,17 @@ def print_verification(result: dict, source: str = ""):
     print()
     for field in sorted(ALL_FIELDS):
         pf = result["per_field"][field]
-        status = ("NO RECORDS" if not result["total"] else
-                  "PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "FAIL")
+        status = ("NO RECORDS" if not result["total"] else "FAIL" if pf["fail"] else
+                  "MISSING" if pf["missing"] else "PASS")
         print(f"  {field:<36} {status}")
     print()
     print(f"  [VERDICT]     {result['verdict']}")
+    print(f"  [BASIS]       {result.get('basis', DECLARED)}")
     if result["violations"]:
-        print(f"  [VIOLATIONS]  {len(result['violations'])}")
+        counts = ", ".join(f"{n} {name}" for name, n in result["verdicts"].items() if n)
+        print(f"  [NOT PASSING] {len(result['violations'])} of {result['total']} records ({counts})")
         for v in result["violations"][:5]:
-            print(f"    record {v['index']} ({v['layer']}): {v['fields']}")
+            print(f"    record {v['index']} ({v['layer']}) {v['verdict']}: {v['fields']}")
         if len(result["violations"]) > 5:
             print(f"    ... and {len(result['violations']) - 5} more")
     if result.get("invalid_lines"):
@@ -177,6 +220,7 @@ def verification_to_markdown(result: dict, source: str = "") -> str:
         f"**Source:** `{source}`  " if source else "",
         f"**Records checked:** {result['total']}  ",
         f"**Verdict:** {result['verdict']}  ",
+        f"**Basis:** {result.get('basis', DECLARED)}  ",
         "",
         "---",
         "",
@@ -187,7 +231,8 @@ def verification_to_markdown(result: dict, source: str = "") -> str:
     ]
     for field in sorted(ALL_FIELDS):
         pf = result["per_field"][field]
-        status = "✅ PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "❌ FAIL"
+        status = ("NO RECORDS" if not result["total"] else "❌ FAIL" if pf["fail"] else
+                  "⚪ MISSING" if pf["missing"] else "✅ PASS")
         lines.append(f"| `{field}` | {status} |")
 
     lines += [
@@ -204,9 +249,9 @@ def verification_to_markdown(result: dict, source: str = "") -> str:
 
     invalid = result.get("invalid_lines", [])
     if result["violations"] or invalid:
-        lines += ["", "---", "", "## Violations", ""]
+        lines += ["", "---", "", "## Records that do not pass", ""]
         for v in result["violations"]:
-            lines.append(f"- Record {v['index']} (`{v['layer']}`): {v['fields']}")
+            lines.append(f"- Record {v['index']} (`{v['layer']}`) {v['verdict']}: {v['fields']}")
         for number in invalid:
             lines.append(f"- Line {number}: not a JSON object")
     elif result["verdict"] == "NO_RECORDS":

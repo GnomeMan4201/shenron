@@ -3,7 +3,7 @@
 %global pysigma_sha256  2c258cf676d2896c94279fb54c7eea664118cf08285bde122b4df75cc7b6b194
 
 Name:           shenron
-Version:        0.4.4
+Version:        0.4.5
 Release:        1%{?dist}
 Summary:        Synthetic telemetry and brittleness scoring for detection rules
 
@@ -82,5 +82,5 @@ export PYTHONPATH="$PWD/pysigma-%{pysigma_version}" SHENRON_HOME="$PWD/.test-hom
 %{_datadir}/%{name}/
 
 %changelog
-* Fri Dec 25 2026 GnomeMan4201 <badbanana@proton.me> - 0.4.4-1
+* Sun Dec 27 2026 GnomeMan4201 <badbanana@proton.me> - 0.4.5-1
 - Initial RPM package
