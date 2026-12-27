@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Run every regular layer of old SHENRON tags in throwaway containers and record
+# WARNING: this runs historical layers that delete and write real files. It does so
+# only inside throwaway containers without a network, never on this computer.
+#
+# Run every regular layer of old SHENRON tags in those containers and record
 # what each one really does. Needs podman and a full clone. The host is not changed,
 # except for the output folder.
 #   docs/assurance/historical_probe/run.sh OUTPUT_FOLDER [TAG...]

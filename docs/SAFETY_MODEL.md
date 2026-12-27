@@ -48,7 +48,7 @@ These are three different things. SHENRON does all three, within limits.
 | **Enforcement** | Stops the action before it takes effect | The same guard, raising inside Python's audit event |
 | **Assurance** | Leaves evidence of what was attempted, blocked or not checked | `logs/layer_executions.jsonl`, `artifact verify latest`, release gates |
 
-The guard covers a layer while it loads and while it runs.
+The guard covers a layer while it loads and while it runs through SHENRON: every `run`, `--scenario`, `campaign` and validation command, `--stats`, and the LLM manipulation scenario.
 
 | Action | Result |
 |---|---|
@@ -76,6 +76,7 @@ The guard protects against mistakes in SHENRON's own layers. It does not contain
 - Code in the same process can switch the guard off. `tests/test_preventive_enforcement.py` demonstrates this.
 - Native code that is already loaded, or in an extension module, can act without an audit event. What Python reports also differs between versions.
 - Commands that are not layers, such as the ATT&CK download, are not guarded.
+- Running a layer file directly, or importing one from your own code, skips the guard. Two scripts in `research/` do this. They are not part of the RPM or the wheel.
 
 ### OS-level isolation
 
@@ -110,10 +111,11 @@ podman run --rm --network none --read-only --cap-drop all \
 
 ## This is an architectural constraint, not a disclaimer
 
-The layer loader (`discover_canonical()`) only loads canonical layers. All 51 canonical
-layers were audited in v0.4.0 to verify compliance with the safety contract.
-`obfuscated_skinwalker_dropper` was rewritten in v0.4.0 after audit found real
-filesystem writes in the pre-v0.4.0 implementation.
+The layer loader (`discover_canonical()`) only loads canonical layers. An audit
+for v0.4.0 found real file writes in `obfuscated_skinwalker_dropper`, which was rewritten.
+That audit missed three other layers that performed real actions in v0.4.0. See the
+[safety advisory](assurance/HISTORICAL_SAFETY_ADVISORY.md). Since v0.4.5, a runtime guard
+and release gates check every layer.
 
 ## Verifying the safety contract
 

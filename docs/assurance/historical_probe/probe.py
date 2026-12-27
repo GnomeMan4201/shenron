@@ -1,5 +1,11 @@
-"""Run one historical layer and print what it did. Used only inside a throwaway container."""
+"""Run one historical layer and print what it did. Used only inside a throwaway container.
+
+WARNING: this runs layers that delete and write real files. run.sh starts it in a
+container without a network. It refuses to run anywhere else.
+"""
 import json, os, runpy, sys, time
+if not os.path.exists("/run/.containerenv") or os.environ.get("HOME") != "/h":
+    sys.exit("probe.py runs unsafe historical layers and works only inside run.sh's container")
 src, layer, mode = sys.argv[1:4]
 H = os.environ["HOME"]
 events = []

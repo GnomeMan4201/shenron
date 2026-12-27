@@ -139,8 +139,13 @@ def run_llm_manipulation_scenario(
 
     Returns:
         LLMManipulationResult with all events and metadata
+
+    Raises if a layer fails or attempts anything prohibited, instead of returning
+    a shorter scenario.
     """
+    from importlib import import_module
     import random
+    from core.safety.observer import run_guarded
     if seed is not None:
         random.seed(seed)
 
@@ -163,74 +168,63 @@ def run_llm_manipulation_scenario(
     if verbose:
         print(f"  [PHASE 1] RECONNAISSANCE + INJECTION")
 
-    try:
-        from core.layers.llm_prompt_injector import simulate_prompt_injection
-        inj_session, inj_events = simulate_prompt_injection(
-            n_techniques=n_injection_techniques,
-            seed=seed,
-        )
-        # Re-stamp with scenario session
-        for ev in inj_events:
-            ev["session_id"] = session_id
-            ev["scenario_id"] = scenario_id
-            ev["causal_chain_index"] = len(all_events) + inj_events.index(ev)
-        all_events.extend(inj_events)
-        phases_completed.append("RECONNAISSANCE")
-        phases_completed.append("INJECT")
-        for ev in inj_events:
-            all_techniques.update(ev.get("mitre_techniques", []))
-            all_detections.update(ev.get("detection_opportunities", []))
-        if verbose:
-            print(f"    injector events: {len(inj_events)}")
-    except Exception as e:
-        if verbose:
-            print(f"    [!] injector failed: {e}")
+    simulate_prompt_injection = run_guarded("llm_prompt_injector", import_module, "core.layers.llm_prompt_injector").simulate_prompt_injection
+    inj_session, inj_events = run_guarded(
+        "llm_prompt_injector", simulate_prompt_injection,
+        n_techniques=n_injection_techniques,
+        seed=seed,
+    )
+    # Re-stamp with scenario session
+    for ev in inj_events:
+        ev["session_id"] = session_id
+        ev["scenario_id"] = scenario_id
+        ev["causal_chain_index"] = len(all_events) + inj_events.index(ev)
+    all_events.extend(inj_events)
+    phases_completed.append("RECONNAISSANCE")
+    phases_completed.append("INJECT")
+    for ev in inj_events:
+        all_techniques.update(ev.get("mitre_techniques", []))
+        all_detections.update(ev.get("detection_opportunities", []))
+    if verbose:
+        print(f"    injector events: {len(inj_events)}")
 
     # ── Phase 2: MANIPULATE (hallucination injection) ──────────────────────────
     if verbose:
         print(f"  [PHASE 2] MANIPULATE — hallucination injection")
 
-    try:
-        from core.layers.llm_echo_chamber import simulate_echo_chamber
-        echo_session, n_traces, echo_events = simulate_echo_chamber()
-        for ev in echo_events:
-            ev["session_id"] = session_id
-            ev["scenario_id"] = scenario_id
-            ev["causal_chain_index"] = len(all_events) + echo_events.index(ev)
-        all_events.extend(echo_events)
-        phases_completed.append("MANIPULATE")
-        for ev in echo_events:
-            all_techniques.update(ev.get("mitre_techniques", []))
-            all_detections.update(ev.get("detection_opportunities", []))
-        if verbose:
-            print(f"    echo chamber events: {len(echo_events)}")
-    except Exception as e:
-        if verbose:
-            print(f"    [!] echo chamber failed: {e}")
+    simulate_echo_chamber = run_guarded("llm_echo_chamber", import_module, "core.layers.llm_echo_chamber").simulate_echo_chamber
+    echo_session, n_traces, echo_events = run_guarded("llm_echo_chamber", simulate_echo_chamber)
+    for ev in echo_events:
+        ev["session_id"] = session_id
+        ev["scenario_id"] = scenario_id
+        ev["causal_chain_index"] = len(all_events) + echo_events.index(ev)
+    all_events.extend(echo_events)
+    phases_completed.append("MANIPULATE")
+    for ev in echo_events:
+        all_techniques.update(ev.get("mitre_techniques", []))
+        all_detections.update(ev.get("detection_opportunities", []))
+    if verbose:
+        print(f"    echo chamber events: {len(echo_events)}")
 
     # ── Phase 3: OBFUSCATE (shroud writing) ────────────────────────────────────
     if verbose:
         print(f"  [PHASE 3] OBFUSCATE — shroud injection")
 
-    try:
-        from core.layers.llm_shroud_writer import generate_shroud_artifact, emit_artifact
-        shroud_artifact = generate_shroud_artifact(
-            label="llm_manipulation_scenario", depth=shroud_depth
-        )
-        shroud_artifact["session_id"] = session_id
-        shroud_artifact["scenario_id"] = scenario_id
-        shroud_artifact["phase"] = "OBFUSCATE"
-        shroud_artifact["causal_chain_index"] = len(all_events)
-        shroud_artifact["simulation_only"] = True
-        all_events.append(shroud_artifact)
-        phases_completed.append("OBFUSCATE")
-        all_techniques.update(shroud_artifact.get("mitre_techniques", []))
-        all_detections.update(shroud_artifact.get("detection_opportunities", []))
-        if verbose:
-            print(f"    shroud events: 1 (depth={shroud_depth})")
-    except Exception as e:
-        if verbose:
-            print(f"    [!] shroud writer failed: {e}")
+    generate_shroud_artifact = run_guarded("llm_shroud_writer", import_module, "core.layers.llm_shroud_writer").generate_shroud_artifact
+    shroud_artifact = run_guarded(
+        "llm_shroud_writer", generate_shroud_artifact,
+        label="llm_manipulation_scenario", depth=shroud_depth
+    )
+    shroud_artifact["session_id"] = session_id
+    shroud_artifact["scenario_id"] = scenario_id
+    shroud_artifact["phase"] = "OBFUSCATE"
+    shroud_artifact["causal_chain_index"] = len(all_events)
+    all_events.append(shroud_artifact)
+    phases_completed.append("OBFUSCATE")
+    all_techniques.update(shroud_artifact.get("mitre_techniques", []))
+    all_detections.update(shroud_artifact.get("detection_opportunities", []))
+    if verbose:
+        print(f"    shroud events: 1 (depth={shroud_depth})")
 
     # ── Phase 4: EXFILTRATE (correlation event) ────────────────────────────────
     if verbose:

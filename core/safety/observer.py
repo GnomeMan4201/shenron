@@ -161,6 +161,26 @@ def _audit_threads():
             setattr(module, name, original)
 
 
+def run_guarded(layer: str, function, *args, **kwargs):
+    """Call part of a layer directly, for code that does not use payload_registry.run().
+
+    Returns what the function returns. Raises if it fails or attempts anything
+    prohibited, so a failure cannot pass for a layer that emitted nothing.
+    """
+    with observe() as seen:
+        try:
+            result = function(*args, **kwargs)
+        except Exception as exc:
+            error = exc
+        else:
+            error = None
+    if seen.violations:
+        raise ActionBlocked(f"{layer}: UNSAFE: {seen.outcome} {', '.join(seen.violations)}: {seen.events}") from error
+    if error is not None:
+        raise RuntimeError(f"{layer} failed: {error}") from error
+    return result
+
+
 @contextmanager
 def observe(enforce: bool = True):
     """Yield an Observation that records what the block does.
