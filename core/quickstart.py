@@ -4,6 +4,7 @@ One command produces a complete evidence bundle from a fresh clone.
 No prior setup required -- uses the committed demo artifact.
 """
 import json
+from core.ingest.jsonl import ArtifactInputError
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,8 +26,8 @@ def run_quickstart(out_dir=None, verbose=True):
 
     events_path = str(DEMO_ARTIFACT)
     if not DEMO_ARTIFACT.exists():
-        print("  [!] Demo artifact not found. Run: python3 shenron.py --run persistence")
-        return {}
+        raise ArtifactInputError(f"Demo evidence not found: {events_path}. This install does not include it; "
+                                 "use 'shenron campaign' to generate evidence.")
 
     ts = datetime.now(timezone.utc).isoformat()[:19]
     results = {}
