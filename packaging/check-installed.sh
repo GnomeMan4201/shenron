@@ -50,12 +50,11 @@ echo '{"layer":"<script>alert(1)</script>","simulation_only":true,"executable":t
 check "HTML report flags unsafe evidence" prints "Safety: UNSAFE" shenron report html --events unsafe.jsonl
 check "HTML report escapes evidence" sh -c "ls reports/*.html && ! grep -l '<script>alert' reports/*.html"
 check "campaign evidence passes --verify-safety" shenron --verify-safety campaign.jsonl
-check "run all" shenron run all
+check "run all, 61 layers" prints "61 ok  |  0 failed" shenron run all
 check "doctor" shenron doctor
 valid_json() { "$@" 2>/dev/null | python3 -c 'import json, sys; json.load(sys.stdin)'; }
 check "validate prints valid JSON" valid_json shenron validate --rules /usr/share/shenron/sigma/rules/c2 --no-mutations --format json
 check "doctor prints valid JSON" valid_json shenron doctor --json
-check "all 61 layers ran" prints '"total": 61' shenron doctor --json
 runs_do_not_mix() {
     export SHENRON_HOME="$work/shared"
     shenron --scenario apt_kill_chain >one 2>&1 & first=$!
