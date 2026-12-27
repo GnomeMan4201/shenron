@@ -167,11 +167,19 @@ def test_historical_unsafe_behavior_is_blocked(home, name):
 
 # ── What this does not do ────────────────────────────────────────────────────
 
-@posix
-def test_known_limit_native_code_that_is_already_loaded_is_not_stopped(home):
-    """Documents why this is not a sandbox. If this ever fails, update SAFETY_MODEL.md."""
-    import ctypes
-    system = ctypes.CDLL(None).system
+def test_removing_the_guard_is_reported(home):
+    from core.safety import observer
     with observe() as seen:
-        system(os.fsencode(_shell(home)))
+        observer._active.clear()
+    assert seen.violations == ["other_prohibited"] and "removed" in seen.events[0]
+
+
+def test_known_limit_code_in_the_same_process_can_switch_the_guard_off(home):
+    """Documents why this is not a sandbox. If this ever fails, update SAFETY_MODEL.md."""
+    from core.safety import observer
+    with observe() as seen:
+        saved = list(observer._active)
+        observer._active.clear()
+        (home / "effect").write_text("x")
+        observer._active.extend(saved)
     assert (home / "effect").exists() and seen.outcome == "clean"

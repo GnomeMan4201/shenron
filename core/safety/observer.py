@@ -10,10 +10,10 @@ changes a file. SHENRON uses those events for two separate jobs:
 
 This is a guard against mistakes in SHENRON's own layers, not a sandbox. Native
 code, for example a libc function called through ctypes, acts without an event.
-The guard therefore also blocks loading native libraries, which closes the usual
-route but not every one: code that is already loaded, or that removes the guard
-from memory, is not stopped. Run untrusted code only under OS-level isolation;
-see docs/SAFETY_MODEL.md.
+The guard therefore also blocks loading native libraries. That closes the usual
+route, not every one: native code that is already loaded can still act, and code
+in the same process can switch the guard off. Run untrusted code only under
+OS-level isolation; see docs/SAFETY_MODEL.md.
 """
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -155,4 +155,7 @@ def observe(enforce: bool = True):
     try:
         yield observation
     finally:
-        _active.remove(entry)
+        if entry in _active:
+            _active.remove(entry)
+        else:
+            observation._mark("guard", "removed while the layer ran", "other_prohibited")
