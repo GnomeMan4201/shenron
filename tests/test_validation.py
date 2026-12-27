@@ -207,10 +207,8 @@ def test_score_run_exact_match_produces_pass():
         layer="beacon_emitter_cloak",
     )]
     from core.validation.scorer import _match_expectation
-    from core.reports.evidence import _load_manifest_index
-    manifest = _load_manifest_index()
     by_layer = {"beacon_emitter_cloak": arts}
-    result = _match_expectation(exps[0], by_layer, arts, manifest)
+    result = _match_expectation(exps[0], by_layer, arts)
     assert result.status == DetectionStatus.PASS
 
 def test_score_run_missing_detection_produces_miss():
@@ -221,22 +219,18 @@ def test_score_run_missing_detection_produces_miss():
         normalized="xyz_impossible_detection_never_exists",
     )
     from core.validation.scorer import _match_expectation
-    from core.reports.evidence import _load_manifest_index
-    manifest = _load_manifest_index()
-    result = _match_expectation(exp, {}, arts, manifest)
+    result = _match_expectation(exp, {}, arts)
     assert result.status == DetectionStatus.MISS
 
 def test_score_run_partial_match_produces_partial():
     from core.validation.scorer import _match_expectation
-    from core.reports.evidence import _load_manifest_index
-    manifest = _load_manifest_index()
     arts = [_safe_art(behavior_class="periodic_beacon_check_sim")]
     exp = DetectionExpectation(
         name="periodic_beacon",
         normalized="periodic_beacon",
     )
     by_layer = {"beacon_emitter_cloak": arts}
-    result = _match_expectation(exp, by_layer, arts, manifest)
+    result = _match_expectation(exp, by_layer, arts)
     assert result.status in (DetectionStatus.PASS, DetectionStatus.PARTIAL)
 
 def test_score_run_safety_failure_reduces_verdict():

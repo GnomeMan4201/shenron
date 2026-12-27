@@ -11,6 +11,7 @@ Usage:
 """
 import json
 import os
+import re
 import sys
 import subprocess
 import threading
@@ -22,7 +23,9 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 PORT        = 7331
 REPO_ROOT   = Path(__file__).parent.resolve()
 MANIFEST    = REPO_ROOT / "shenron_manifest.json"
-LOG_PATH    = Path.home() / "SHENRON" / "logs" / "mutation_history.json"
+sys.path.insert(0, str(REPO_ROOT))
+from core.config import get_log_dir
+
 ARTIFACTS   = REPO_ROOT / "artifacts" / "demo" / "shenron_demo_run.jsonl"
 SIGMA_DIR   = REPO_ROOT / "sigma" / "rules"
 ASSUMPTIONS = REPO_ROOT / "assumptions" / "examples"
@@ -39,8 +42,8 @@ def run_health() -> list:
     checks = []
     try:
         result = subprocess.run(
-            [sys.executable, "shenron.py", "health"],
-            capture_output=True, text=True, timeout=30,
+            [sys.executable, "shenron.py", "health", "--skip-tests"],
+            capture_output=True, text=True, timeout=300,
             cwd=REPO_ROOT
         )
         for line in result.stdout.splitlines():
@@ -65,14 +68,19 @@ def load_manifest() -> dict:
 
 
 def load_mutation_log() -> list:
-    if not LOG_PATH.exists():
+    """Read the JSONL history that the layers write, honouring SHENRON_HOME."""
+    path = get_log_dir() / "mutation_history.jsonl"
+    if not path.exists():
         return []
-    try:
-        with open(LOG_PATH) as f:
-            data = json.load(f)
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    entries = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
 
 
 def parse_layers(manifest: dict, log: list) -> list:
@@ -87,7 +95,10 @@ def parse_layers(manifest: dict, log: list) -> list:
         name     = layer.get("name", "")
         entries  = log_by_layer.get(name, [])
         runs     = len([e for e in entries if e.get("mutation") in ("loaded","executed")])
-        stealth  = layer.get("stealth_score") or layer.get("stealth") or                    layer.get("simulation", {}).get("fidelity_score") or 0
+        # Some manifest entries store these as a flag or a list, not an object.
+        simulation, mitre = (value if isinstance(value, dict) else {}
+                             for value in (layer.get("simulation"), layer.get("mitre")))
+        stealth  = layer.get("stealth_score") or layer.get("stealth") or simulation.get("fidelity_score") or 0
         # variant_count exists in manifest — expose it
         variants = layer.get("variant_count", 0)
         category = layer.get("category", "meta")
@@ -100,94 +111,56 @@ def parse_layers(manifest: dict, log: list) -> list:
             "stealth":  stealth,
             "runs":     runs,
             "variants": variants,
-            "tactic":   layer.get("mitre", {}).get("tactic", ""),
-            "fidelity": layer.get("simulation", {}).get("fidelity", ""),
+            "tactic":   mitre.get("tactic", ""),
+            "fidelity": simulation.get("fidelity", ""),
             "description": desc[:80] if desc else "",
         })
     return layers
 
 
 def run_sigma() -> list:
-    """Run sigma validation against demo artifact and parse results."""
-    results = []
-    if not ARTIFACTS.exists():
-        return results
-    try:
-        result = subprocess.run(
-            [sys.executable, "shenron.py",
-             "--validate-sigma-dir", str(SIGMA_DIR),
-             "--events", str(ARTIFACTS)],
-            capture_output=True, text=True, timeout=60,
-            cwd=REPO_ROOT
-        )
-        current_rule = None
-        for line in result.stdout.splitlines():
-            line = line.strip()
-            # Lines like: [TRIGGERED] rule_name.yml
-            for verdict in ("TRIGGERED","PARTIAL","NOT_TRIGGERED","UNSUPPORTED"):
-                if f"[{verdict}]" in line or verdict in line:
-                    parts = line.split()
-                    rule_part = ""
-                    for p in parts:
-                        if p.endswith(".yml") or p.endswith(".yaml"):
-                            rule_part = p
-                            break
-                        elif "[" not in p and "]" not in p and p not in (verdict,):
-                            rule_part = p
-                    if rule_part:
-                        # Infer category from path
-                        cat = ""
-                        for c in ("c2","persistence","evasion","entropy","payload","identity","llm","meta","live"):
-                            if c in rule_part.lower():
-                                cat = c; break
-                        results.append({"rule": rule_part, "verdict": verdict, "category": cat})
-                    break
-    except Exception:
-        pass
+    """Evaluate every shipped rule against the demo artifact.
 
-    # Deduplicate
-    seen = set()
-    deduped = []
-    for r in results:
-        k = r["rule"]
-        if k not in seen:
-            seen.add(k); deduped.append(r)
-    return deduped
+    Calls the evaluator directly: the previous version searched command output
+    for "TRIGGERED", which also matches "NOT_TRIGGERED".
+    """
+    from core.sigma.evaluator import evaluate_sigma_rule
+
+    results = []
+    for path in sorted(SIGMA_DIR.rglob("*.yml")):
+        entry = {"rule": path.stem, "verdict": "ERROR", "category": path.parent.name}
+        try:
+            entry["verdict"] = evaluate_sigma_rule(str(path), str(ARTIFACTS)).verdict.value
+        except Exception as exc:
+            entry["error"] = str(exc)
+        results.append(entry)
+    return results
+
+
+_ASSUMPTION_ROW = re.compile(
+    r"^\s*\[.\]\s+(?P<id>\w+)\s+(?P<status>[A-Z][A-Z_ -]*[A-Z])\s+\d+\s+\d+\s+\S+\.yaml\s*$"
+)
+
+
+def parse_assumptions(output: str) -> list:
+    """Read the results table by its exact columns, never by substring."""
+    rows = filter(None, map(_ASSUMPTION_ROW.match, output.splitlines()))
+    return [{"id": row["id"], "status": row["status"].replace(" ", "_"), "description": ""}
+            for row in rows]
 
 
 def run_assumptions() -> list:
-    """Run --validate-all-assumptions and parse output."""
-    results = []
+    """Run --validate-all-assumptions. A failure is reported, never shown as SUPPORTED."""
     try:
         result = subprocess.run(
             [sys.executable, "shenron.py", "--validate-all-assumptions"],
-            capture_output=True, text=True, timeout=60,
-            cwd=REPO_ROOT
+            capture_output=True, text=True, timeout=120, cwd=REPO_ROOT,
         )
-        for line in result.stdout.splitlines():
-            line = line.strip()
-            for status in ("SUPPORTED","PARTIAL","VIOLATED","UNSUPPORTED"):
-                if status in line:
-                    parts = line.split()
-                    # Find the ID (usually before or after the status)
-                    idx = next((i for i,p in enumerate(parts) if status in p), -1)
-                    aid = ""
-                    if idx > 0:
-                        aid = parts[idx-1]
-                    elif idx >= 0 and idx+1 < len(parts):
-                        aid = parts[idx+1]
-                    if aid and aid not in ("PASS","FAIL","[SUPPORTED]","[PARTIAL]","[VIOLATED]"):
-                        results.append({"id": aid.strip("[]"), "status": status, "description": ""})
-                    break
-    except Exception:
-        pass
-
-    # If parsing yielded nothing, build from assumption YAML filenames
-    if not results and ASSUMPTIONS.exists():
-        for f in sorted(ASSUMPTIONS.glob("*.yaml")):
-            stem = f.stem
-            results.append({"id": stem, "status": "SUPPORTED", "description": ""})
-    return results
+        rows = parse_assumptions(result.stdout)
+        reason = "no results were produced"
+    except (OSError, subprocess.SubprocessError) as exc:
+        rows, reason = [], str(exc)
+    return rows or [{"id": "validate-all", "status": "ERROR", "description": reason}]
 
 
 def parse_techniques(manifest: dict) -> list:
@@ -195,7 +168,9 @@ def parse_techniques(manifest: dict) -> list:
     techs = []
     seen  = set()
     for layer in manifest.get("layers", []):
-        mitre = layer.get("mitre", {})
+        mitre = layer.get("mitre")
+        if not isinstance(mitre, dict):
+            mitre = {"techniques": mitre if isinstance(mitre, list) else []}
         tactic = mitre.get("tactic", layer.get("category", ""))
         for tid in mitre.get("techniques", []):
             if tid not in seen:
@@ -214,14 +189,14 @@ def build_dashboard_data() -> dict:
     techs    = parse_techniques(manifest)
 
     # Compute mutation stats directly from live log
-    summary          = manifest.get("summary", {})
     total_mutations  = len(log)
     total_executions = sum(1 for e in log if e.get("mutation") == "executed")
     total_loads      = sum(1 for e in log if e.get("mutation") == "loaded")
     sim_artifacts    = sum(1 for e in log if e.get("mutation") in ("executed","loaded"))
     unique_payloads  = len(set(e.get("payload","") for e in log if e.get("payload")))
-    detection_cov    = summary.get("detection_coverage", "100.0%")
-    mitre_status     = "current"
+    fired            = sum(1 for r in sigma if r["verdict"] == "TRIGGERED")
+    detection_cov    = f"{fired / len(sigma):.1%}" if sigma else ""
+    mitre_status     = "unknown"
     mitre_version    = ""
 
     # Parse mitre version from health
@@ -229,11 +204,9 @@ def build_dashboard_data() -> dict:
         if "mitre" in h.get("name","").lower() or "drift" in h.get("name","").lower():
             s = h.get("summary","")
             if "v" in s:
-                import re
                 m = re.search(r'v[\d.]+', s)
                 if m: mitre_version = m.group(0)
-            if "FAIL" in s or not h["pass"]:
-                mitre_status = "stale"
+            mitre_status = "current" if h["pass"] else "stale"
 
     return {
         "checked_at":       datetime.now(timezone.utc).isoformat(),

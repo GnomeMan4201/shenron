@@ -36,10 +36,12 @@ def register(subparsers):
     )
     p.add_argument("--rules", required=True, metavar="DIR_OR_FILE",
                    help="Sigma rules directory or single .yml file")
-    p.add_argument("--artifact", default=None, metavar="JSONL",
-                   help="evaluate against a specific SHENRON JSONL artifact")
-    p.add_argument("--scenario", default="apt29-style", metavar="NAME",
-                   help="adversary scenario (default: apt29-style)")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--artifact", default=None, metavar="JSONL",
+                        help="evaluate against a specific SHENRON JSONL artifact")
+    source.add_argument("--scenario", default=None, metavar="NAME",
+                        help="generate this campaign and evaluate against it "
+                             "(default: the bundled demo evidence)")
     p.add_argument("--no-mutations", action="store_false", dest="mutations",
                    help="skip brittleness scoring, check coverage only")
     p.add_argument("--out", default=None, metavar="PATH",
@@ -242,6 +244,25 @@ def _format_markdown(results, threshold, scenario, artifact):
     return "\n".join(lines)
 
 
+def _generate_scenario(name: str) -> str:
+    """Run a campaign, keep its evidence, and return the path."""
+    from core.campaign.builder import CampaignBuilder, SCENARIOS
+
+    if name not in SCENARIOS:
+        print(f"  [ERROR] Unknown scenario: {name}. Available: {', '.join(SCENARIOS)}", file=sys.stderr)
+        sys.exit(3)
+    builder = CampaignBuilder.from_scenario(name)
+    try:
+        campaign = builder.build()
+    except RuntimeError as exc:
+        print(f"  [ERROR] {exc}", file=sys.stderr)
+        sys.exit(3)
+    path = Path("artifacts/campaigns") / f"{campaign.campaign_id}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(a) + "\n" for a in builder.to_jsonl()), encoding="utf-8")
+    return str(path)
+
+
 def run(args):
     rule_paths = _load_rule_paths(args.rules)
     if not rule_paths:
@@ -252,13 +273,21 @@ def run(args):
 
     if args.artifact:
         artifact_path = args.artifact
+        # Missing or malformed files become structured ERROR rows below. An empty
+        # file would otherwise look like rules that failed to detect anything.
+        if Path(artifact_path).is_file() and not Path(artifact_path).read_bytes().strip():
+            print(f"  [ERROR] No events in {artifact_path}: nothing was evaluated", file=sys.stderr)
+            sys.exit(3)
         scenario_name = "custom"
+    elif args.scenario:
+        artifact_path = _generate_scenario(args.scenario)
+        scenario_name = args.scenario
     else:
         artifact_path = str(
             Path(__file__).parent.parent.parent.parent
             / "artifacts" / "demo" / "shenron_demo_run.jsonl"
         )
-        scenario_name = args.scenario
+        scenario_name = "bundled demo"
 
     print(f"  [VALIDATE] Scenario     : {scenario_name}")
     print(f"  [VALIDATE] Artifact     : {artifact_path}")

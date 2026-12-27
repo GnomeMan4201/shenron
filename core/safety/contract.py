@@ -48,7 +48,12 @@ def check_record(record: dict) -> dict[str, str]:
         safety = {}
     results = {}
     for field in sorted(ALL_FIELDS):
-        if field not in safety:
+        # A top-level value that contradicts the contract fails even if the
+        # nested block says otherwise.
+        top_level = record.get(field)
+        if top_level is not None and top_level is not SAFETY_CONTRACT[field]:
+            results[field] = "FAIL"
+        elif field not in safety:
             results[field] = "MISSING"
         elif field in REQUIRED_TRUE:
             results[field] = "PASS" if safety[field] is True else "FAIL"
@@ -143,7 +148,8 @@ def print_verification(result: dict, source: str = ""):
     print()
     for field in sorted(ALL_FIELDS):
         pf = result["per_field"][field]
-        status = "PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "FAIL"
+        status = ("NO RECORDS" if not result["total"] else
+                  "PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "FAIL")
         print(f"  {field:<36} {status}")
     print()
     print(f"  [VERDICT]     {result['verdict']}")

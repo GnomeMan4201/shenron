@@ -20,14 +20,18 @@
     "SIMULATE": {
       "description": "Generate C2-shaped telemetry",
       "layers": [
-        "packet_covert_channel_sim",
-        "covert_tunnel_sim",
         "memory_overlay_sim"
       ],
       "expected_findings": [
-        "covert_channel_traffic",
-        "dns_tunneling_high_entropy",
         "synthetic_log_non_system_source"
+      ],
+      "unimplemented_layers": [
+        "packet_covert_channel_sim",
+        "covert_tunnel_sim"
+      ],
+      "unimplemented_findings": [
+        "covert_channel_traffic",
+        "dns_tunneling_high_entropy"
       ]
     },
     "EXECUTE": {
@@ -45,12 +49,13 @@
     },
     "ADAPT": {
       "description": "Tune beacon interval and DNS entropy rules",
-      "layers": [
-        "manifest_hijack_sim"
-      ],
+      "layers": [],
       "expected_findings": [
         "dns_label_entropy_threshold",
         "beacon_interval_rule_to_tune"
+      ],
+      "unimplemented_layers": [
+        "manifest_hijack_sim"
       ]
     }
   }
