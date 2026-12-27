@@ -11,19 +11,15 @@
         "signal_replication_sim",
         "file_replica_dropper",
         "device_fingerprint_spoof",
+        "entropy_seeder_sim",
         "llm_echo_chamber"
       ],
       "expected_findings": [
         "c2_beacon_surface_mapped",
         "signal_clone_multi_interface",
         "synthetic_fingerprint_pattern",
+        "ml_entropy_seed_timing",
         "llm_hallucination_pattern"
-      ],
-      "unimplemented_layers": [
-        "entropy_seeder_sim"
-      ],
-      "unimplemented_findings": [
-        "ml_entropy_seed_timing"
       ]
     },
     "SIMULATE": {
@@ -77,6 +73,7 @@
       "description": "Synthesize findings \u2014 produce detection recommendations",
       "layers": [
         "adaptive_layer_selector",
+        "manifest_hijack_sim",
         "mutation_history",
         "polymorph_chain_stats"
       ],
@@ -85,9 +82,6 @@
         "detection_rules_to_create",
         "siem_log_sources_to_enable",
         "alert_thresholds_to_tune"
-      ],
-      "unimplemented_layers": [
-        "manifest_hijack_sim"
       ]
     }
   }
