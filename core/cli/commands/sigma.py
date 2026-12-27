@@ -1,6 +1,9 @@
 """core/cli/commands/sigma.py"""
 import sys
-from core.ingest.jsonl import ArtifactInputError
+
+import yaml
+
+from core.ingest.jsonl import ArtifactInputError, load_evidence
 
 
 def _evaluate_or_exit(rule, events, mode):
@@ -8,8 +11,8 @@ def _evaluate_or_exit(rule, events, mode):
 
     try:
         return evaluate_sigma_rule(rule, events, match_mode=mode)
-    except (ArtifactInputError, OSError) as exc:
-        print(f"  [ERROR] {exc}", file=sys.stderr)
+    except (ArtifactInputError, OSError, ValueError, yaml.YAMLError) as exc:
+        print(f"  [ERROR] {rule}: {exc}", file=sys.stderr)
         sys.exit(3)
 
 
@@ -43,10 +46,13 @@ def _handle_validate(args):
     from core.sigma.evaluator import print_result as print_sigma_result
     from core.validation.history import record_validation
 
+    load_evidence(args.events)
     mode = getattr(args, "match_mode", "tolerant")
     result = _evaluate_or_exit(args.rule, args.events, mode)
     print_sigma_result(result, match_mode=mode)
     record_validation(result, "sigma")
+    if result.verdict.value == "ERROR":
+        sys.exit(3)
 
 
 def _handle_validate_dir(args):
@@ -57,6 +63,7 @@ def _handle_validate_dir(args):
         print(f"  [!] No .yml files in {args.dir}")
         sys.exit(1)
 
+    load_evidence(args.events)
     print(f"\n  Evaluating {len(rules)} rule(s)\n")
     counts: dict = {}
     mode = getattr(args, "match_mode", "tolerant")
@@ -70,3 +77,5 @@ def _handle_validate_dir(args):
         }.get(v, " ")
         print(f"  [{mark}] {v:15s}  {r.rule_title}")
     print(f"\n  Summary: {counts}\n")
+    if counts.get("ERROR"):
+        sys.exit(3)

@@ -80,4 +80,7 @@ def validate_events_file(events_path: str) -> dict:
     for lineno, event in events:
         for e in validate_event(event):
             failures.append(f"line {lineno}: {e}")
+    if not events and not failures:
+        return {"ok": False, "error": f"No events in {events_path}", "events": 0,
+                "failures": ["no events: nothing was validated"]}
     return {"ok": len(failures) == 0, "events": len(events), "failures": failures}
