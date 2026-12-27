@@ -19,6 +19,11 @@ def main(**kwargs):
 '''
 
 
+def with_path(first):
+    """Add to PYTHONPATH without dropping entries: an RPM build supplies pySigma there."""
+    return os.pathsep.join(filter(None, [str(first), os.environ.get("PYTHONPATH")]))
+
+
 @pytest.fixture(params=[CRASH, "def broken(:\n"], ids=["raises", "does-not-load"])
 def broken(request, tmp_path):
     """A SHENRON copy in which one real layer fails."""
@@ -31,7 +36,7 @@ def broken(request, tmp_path):
     (app / "core" / "layers" / f"{LAYER}.py").write_text(request.param)
 
     def run(*args):
-        env = {**os.environ, "SHENRON_HOME": str(tmp_path / "home"), "PYTHONPATH": str(app)}
+        env = {**os.environ, "SHENRON_HOME": str(tmp_path / "home"), "PYTHONPATH": with_path(app)}
         env.pop("SHENRON_SCOPED_LOG", None)
         return subprocess.run([sys.executable, *args], cwd=app, env=env,
                               capture_output=True, text=True, timeout=120)

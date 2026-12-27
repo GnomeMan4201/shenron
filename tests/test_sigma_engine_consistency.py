@@ -20,6 +20,11 @@ detection:
 """
 
 
+def with_path(first):
+    """Add to PYTHONPATH without dropping entries: an RPM build supplies pySigma there."""
+    return os.pathsep.join(filter(None, [str(first), os.environ.get("PYTHONPATH")]))
+
+
 @pytest.fixture
 def cli(tmp_path):
     (tmp_path / "rules").mkdir()
@@ -29,7 +34,7 @@ def cli(tmp_path):
 
     def run(*args, code=None):
         command = ["-c", code] if code else [str(ROOT / "shenron.py"), *args]
-        env = {**os.environ, "SHENRON_HOME": str(tmp_path / "home"), "PYTHONPATH": str(ROOT),
+        env = {**os.environ, "SHENRON_HOME": str(tmp_path / "home"), "PYTHONPATH": with_path(ROOT),
                "SHENRON_REPORT_DIR": str(tmp_path / "out")}
         return subprocess.run([sys.executable, *command], cwd=tmp_path, env=env,
                               capture_output=True, text=True, timeout=120)
