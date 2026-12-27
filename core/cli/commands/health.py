@@ -100,9 +100,10 @@ def _run_drift(offline: bool, cache_path: str = None) -> tuple[bool, str]:
 def _run_validate_all() -> tuple[bool, str]:
     """Run validate-all-assumptions and return (passed, summary)."""
     try:
-        from core.cli.commands.validate_all import CATEGORY_ASSUMPTIONS, _run_category_scoped, _validate_assumption, _status_str
+        from core.cli.commands.validate_all import CATEGORY_ASSUMPTIONS, _run_category_scoped, _validate_assumption, _status_str, choose_seed
         import tempfile, shutil
 
+        seed = choose_seed()
         tmp = tempfile.mkdtemp(prefix="shenron_health_")
         try:
             supported = []
@@ -114,7 +115,7 @@ def _run_validate_all() -> tuple[bool, str]:
                     continue
 
                 scoped_path = str(Path(tmp) / f"shenron_{category}.jsonl")
-                ok = _run_category_scoped(category, scoped_path)
+                ok = _run_category_scoped(category, scoped_path, seed=seed)
                 if not ok or not Path(scoped_path).exists():
                     failed.append(f"{category}(run failed)")
                     continue
@@ -131,9 +132,9 @@ def _run_validate_all() -> tuple[bool, str]:
 
             total = len(supported) + len(failed)
             if not failed:
-                return True, f"{len(supported)}/{total} categories SUPPORTED"
+                return True, f"{len(supported)}/{total} categories SUPPORTED, seed {seed}"
             else:
-                return False, f"{len(supported)}/{total} supported, failed: {', '.join(failed)}"
+                return False, f"{len(supported)}/{total} supported, failed: {', '.join(failed)}, seed {seed}"
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

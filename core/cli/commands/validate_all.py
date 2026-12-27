@@ -13,6 +13,7 @@ Usage:
 """
 
 import os
+import secrets
 import sys
 import tempfile
 from pathlib import Path
@@ -40,6 +41,11 @@ STATUS_MARKERS = {
     "OUT_OF_SCOPE_VIOLATION": "[!]",
     "OUT-OF-SCOPE VIOLATION": "[!]",
 }
+
+
+def choose_seed() -> int:
+    """Pick a fresh seed, so an unseeded run varies but can still be replayed."""
+    return secrets.randbelow(2**32)
 
 
 def _run_category_scoped(category: str, scoped_path: str, seed=None) -> bool:
@@ -77,6 +83,10 @@ def cmd_validate_all(args):
     no_rerun  = getattr(args, "no_rerun", False)
     scope_dir = getattr(args, "scope_dir", None)
     seed = getattr(args, "seed", None)
+    seed_note = "given"
+    if seed is None:
+        seed = choose_seed()
+        seed_note = "chosen at random"
 
     # Determine scoped artifact directory
     if scope_dir:
@@ -97,12 +107,13 @@ def cmd_validate_all(args):
     print(f"  checked_at : {datetime.now(timezone.utc).isoformat()}")
     print(f"  categories : {len(CATEGORY_ASSUMPTIONS)}")
     print(f"  rerun      : {'no (using existing scoped artifacts)' if no_rerun else 'yes'}")
-    print(f"  seed       : {seed if seed is not None else 'unseeded'} (per category)")
+    print(f"  seed       : {seed} ({seed_note}, per category)")
     print(divider)
     print()
 
     results = []
     all_supported = True
+    reused = False
 
     for category, assumption_path in CATEGORY_ASSUMPTIONS.items():
         scoped_path = str(out_dir / f"shenron_{category}.jsonl")
@@ -116,7 +127,8 @@ def cmd_validate_all(args):
 
         # Run category if needed
         if no_rerun and Path(scoped_path).exists():
-            print(f"  [~] {category:<15} using existing artifact")
+            print(f"  [~] {category:<15} using existing artifact (seed not applied)")
+            reused = True
         else:
             ok = _run_category_scoped(category, scoped_path, seed=seed)
             if not ok or not Path(scoped_path).exists():
@@ -165,6 +177,8 @@ def cmd_validate_all(args):
     else:
         failed = [r[0] for r in results if r[1] != "SUPPORTED"]
         print(f"  [!] VERDICT: {len(failed)} category/categories not fully supported: {', '.join(failed)}")
+        if not reused:
+            print(f"      Replay: shenron --validate-all-assumptions --seed {seed}")
 
     print()
 

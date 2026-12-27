@@ -71,6 +71,13 @@ count failures per claim. Use `2026110506` to reproduce the negative identity
 case (validate-all exit 1). With `--no-rerun`, an existing negative artifact
 stays negative even when supplied a positive seed.
 
+## Runs without `--seed`
+
+`--validate-all-assumptions` and `health` now choose a random seed and print it.
+Results still vary between runs, and a partial result is still reported as one;
+the printed seed replays that run's verdict. No positive seed is used as a
+default, because that would hide the known-negative cases.
+
 ## Claims and limits
 
 The demonstrated result is repeatability of selected synthetic identity
