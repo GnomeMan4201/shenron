@@ -855,13 +855,9 @@ def _legacy_dispatch():
             print(f'  [+] Report written: {path_out}')
             print(f'  [+] Safety contract: {"PASS" if rpt.safety.all_passed else "FAIL"}')
     elif getattr(args, 'report', False):
-        import importlib.util, os
-        spec = importlib.util.spec_from_file_location("generate_report",
-            os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "scripts/generate_report.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        mod.generate_report()
+        from core.reports.coverage_report import generate_report
+        if generate_report() is None:
+            sys.exit(1)
     elif getattr(args, "validate_all_assumptions", False):
         from core.cli.commands.validate_all import cmd_validate_all
         sys.exit(cmd_validate_all(args))
