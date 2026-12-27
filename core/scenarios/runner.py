@@ -80,6 +80,9 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
         print(f"  [MODE]        {'DRY RUN' if dry_run else 'SIMULATE'}")
         print()
 
+    from core.reports.run_evidence import evidence_range, log_position
+    evidence_start = log_position()
+
     _write_timeline({
         "record_type": "bananatree_campaign_start",
         "run_id": cycle.run_id,
@@ -157,6 +160,7 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
         "timestamp": cycle.completed_at,
         "total_layers": cycle.total_layers,
         "all_mitre": cycle.all_mitre,
+        "artifact_evidence": evidence_range(evidence_start),
     })
 
     if verbose:

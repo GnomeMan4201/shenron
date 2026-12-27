@@ -9,10 +9,11 @@ from core.validation.coverage import (
 )
 from core.validation.expectations import _normalize, load_from_scenario
 from core.reports.evidence import (
-    load_artifacts, load_timeline, get_campaign_runs,
+    load_timeline, get_campaign_runs,
     group_artifacts_by_layer, verify_safety, _load_manifest_index,
 )
 
+from core.reports.run_evidence import load_run_evidence
 from core.config import artifact_log_path as _artifact_log_path, timeline_log_path as _timeline_log_path
 
 
@@ -208,19 +209,17 @@ def score_run(run: dict, artifacts: list, scenario: Optional[dict] = None) -> De
 
 
 def score_latest(scenario: Optional[dict] = None) -> Optional[DetectionCoverageReport]:
-    timeline  = load_timeline()
-    artifacts = load_artifacts()
+    timeline = load_timeline()
     runs = get_campaign_runs(timeline)
     if not runs:
         return None
-    return score_run(runs[-1], artifacts, scenario)
+    return score_run(runs[-1], load_run_evidence(runs[-1]).artifacts, scenario)
 
 
 def score_by_run_id(run_id: str, scenario: Optional[dict] = None) -> Optional[DetectionCoverageReport]:
-    timeline  = load_timeline()
-    artifacts = load_artifacts()
+    timeline = load_timeline()
     runs = get_campaign_runs(timeline)
     for run in reversed(runs):
         if run.get("run_id") == run_id:
-            return score_run(run, artifacts, scenario)
+            return score_run(run, load_run_evidence(run).artifacts, scenario)
     return None

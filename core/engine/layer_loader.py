@@ -15,9 +15,9 @@ def _log_mutation_safe(layer_type, status, notes=""):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         try:
-            from core.validation.stealth_scorer import score_layer_from_log
-            computed = score_layer_from_log(layer_type)
-            score = str(computed) if computed >= 0 else "0"
+            # Nothing has run yet, so earlier runs' artifacts must not count here.
+            from core.validation.stealth_scorer import score_layer
+            score = str(score_layer(layer_type, []))
         except Exception:
             score = "0"
         mod.log_mutation(layer_type, status, score, notes)

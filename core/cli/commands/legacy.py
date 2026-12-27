@@ -631,7 +631,6 @@ def _legacy_dispatch():
         _handle_verify(SimpleNamespace(jsonl=args.verify_safety))
 
     elif args.compare:
-        from core.validation.scorer import score_by_run_id
         from core.reports.evidence import load_timeline, get_campaign_runs
         from core.compare import compare_runs, print_compare, compare_report_to_markdown
         from pathlib import Path as _Path
@@ -750,7 +749,8 @@ def _legacy_dispatch():
                 cov = score_by_run_id(run_id) if run_id != 'latest' else score_latest()
             path_out = write_report(rpt, output_dir='reports', validation=cov)
             print(f'  [+] Report written: {path_out}')
-            print(f'  [+] Safety contract: {"PASS" if rpt.safety.all_passed else "FAIL"}')
+            print(f'  [+] Evidence: {rpt.total_events} artifacts, {rpt.evidence_basis}')
+            print(f'  [+] Safety contract: {rpt.safety.verdict}')
     elif getattr(args, 'report', False):
         from core.reports.coverage_report import generate_report
         if generate_report() is None:

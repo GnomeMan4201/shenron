@@ -8,6 +8,7 @@ from core.reports.model import (
     EvidenceRef, MITRECoverage, SafetyVerification
 )
 
+from core.reports.run_evidence import load_run_evidence
 from core.config import artifact_log_path as _artifact_log_path, timeline_log_path as _timeline_log_path
 
 MANIFEST_PATH = Path(__file__).parent.parent.parent / "shenron_manifest.json"
@@ -80,6 +81,7 @@ def get_campaign_runs(timeline: list) -> list:
         elif rt == "bananatree_campaign_end" and current and current.get("_type") == "bananatree":
             current["completed_at"] = record.get("timestamp")
             current["total_layers"] = record.get("total_layers", 0)
+            current["artifact_evidence"] = record.get("artifact_evidence")
             current["all_mitre"]    = record.get("all_mitre", [])
             runs.append(current)
             current = None
@@ -102,6 +104,7 @@ def get_campaign_runs(timeline: list) -> list:
         elif rt == "scenario_end" and current and current.get("_type") == "scenario":
             current["completed_at"] = record.get("timestamp")
             current["total_layers"] = record.get("stages_run", 0)
+            current["artifact_evidence"] = record.get("artifact_evidence")
             # Synthesise a single phase containing all layers so score_run works
             current["phases"] = [{
                 "phase":      "SCENARIO",
@@ -240,20 +243,25 @@ def build_report_from_run(run: dict, artifacts: list) -> ShenronReport:
     return report
 
 
+def _report_for(run: dict) -> ShenronReport:
+    evidence = load_run_evidence(run)
+    report = build_report_from_run(run, evidence.artifacts)
+    report.evidence_basis = evidence.basis
+    return report
+
+
 def load_latest_report() -> Optional[ShenronReport]:
-    timeline  = load_timeline()
-    artifacts = load_artifacts()
+    timeline = load_timeline()
     runs = get_campaign_runs(timeline)
     if not runs:
         return None
-    return build_report_from_run(runs[-1], artifacts)
+    return _report_for(runs[-1])
 
 
 def load_report_by_run_id(run_id: str) -> Optional[ShenronReport]:
-    timeline  = load_timeline()
-    artifacts = load_artifacts()
+    timeline = load_timeline()
     runs = get_campaign_runs(timeline)
     for run in reversed(runs):
         if run.get("run_id") == run_id:
-            return build_report_from_run(run, artifacts)
+            return _report_for(run)
     return None

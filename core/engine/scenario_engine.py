@@ -180,6 +180,9 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
         print(f"  [!] Missing layers: {missing}")
         return None
 
+    from core.reports.run_evidence import evidence_range, log_position
+    evidence_start = log_position()
+
     # Write scenario header to timeline
     header = {
         "record_type": "scenario_start",
@@ -250,6 +253,7 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
         "stages_run": len(results),
         "stages_ok": ok_count,
         "stages_failed": len(results) - ok_count,
+        "artifact_evidence": evidence_range(evidence_start),
         "simulation_only": True,
     }
     with open(_get_timeline_log(), "a") as f:

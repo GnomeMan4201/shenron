@@ -51,16 +51,17 @@ def test_report_counts_only_the_latest_run(cli, tmp_path):
     assert report["simulation_integrity"]["artifacts_checked"] == latest
 
 
-def test_integrity_section_reflects_the_records(cli, tmp_path):
+def test_altered_evidence_is_refused(cli, tmp_path):
     assert cli("--scenario", SCENARIO).returncode == 0
     path = tmp_path / "home" / "logs" / "simulation_artifacts.jsonl"
-    rows = _log(tmp_path)
-    rows[0]["simulation_only"] = False
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    assert cli("--report").returncode == 0
+    path.write_text(path.read_text().replace('"simulation_only": true', '"simulation_only": null', 1))
+    result = cli("--report")
+    assert result.returncode == 0
+    assert "has changed" in result.stdout
     (out,) = (tmp_path / "reports").glob("report_*.json")
-    integrity = json.loads(out.read_text())["simulation_integrity"]
-    assert integrity["declaring_simulation_only"] == len(rows) - 1
+    report = json.loads(out.read_text())
+    assert report["coverage"]["artifacts_generated"] == 0
+    assert report["simulation_integrity"]["artifacts_checked"] == 0
 
 
 def test_script_entry_point_still_works(cli):

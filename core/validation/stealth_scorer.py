@@ -4,10 +4,9 @@
 # detection surface — fewer detectable signals = higher stealth.
 
 import json
-import os
-from pathlib import Path
 from typing import Optional
 
+from core.config import artifact_log_path
 from core.reports.evidence import _load_manifest_index
 
 # ── Penalty weights ───────────────────────────────────────────────────────────
@@ -83,7 +82,7 @@ def score_layer_from_log(layer_name: str) -> int:
     Load artifacts from the simulation log and score a layer.
     Returns -1 if no artifacts found for the layer.
     """
-    log_path = Path(os.path.expanduser('~/SHENRON/logs/simulation_artifacts.jsonl'))
+    log_path = artifact_log_path()
     if not log_path.exists():
         return -1
 
@@ -112,7 +111,7 @@ def score_all_layers() -> dict:
     Score all layers that have artifacts in the simulation log.
     Returns {layer_name: score}.
     """
-    log_path = Path(os.path.expanduser('~/SHENRON/logs/simulation_artifacts.jsonl'))
+    log_path = artifact_log_path()
     if not log_path.exists():
         return {}
 
