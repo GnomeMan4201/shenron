@@ -205,7 +205,8 @@ def check_drift(
     now = datetime.now(timezone.utc).isoformat()
 
     # Load manifest
-    layers = _load_manifest(manifest_path)
+    from core.resources import resource_path
+    layers = _load_manifest(resource_path(manifest_path))
     layer_techniques = _extract_layer_techniques(layers)
 
     total_layers = len(layer_techniques)

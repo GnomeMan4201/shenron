@@ -26,7 +26,8 @@ def handle(args):
     from core.campaign.comparator import ScenarioComparator
     from core.campaign.builder import SCENARIOS
 
-    sigma_dir = "sigma/rules"
+    from core.resources import resource_path
+    sigma_dir = resource_path("sigma/rules")
     if not os.path.exists(sigma_dir):
         print(f"\n  [!] Sigma rules directory not found: {sigma_dir}")
         sys.exit(1)

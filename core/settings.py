@@ -1,9 +1,10 @@
-"""Read shenron.config.yml. A missing file means defaults; a broken one is an error."""
+"""Read shenron.config.yml. Without one, the copy shipped with SHENRON applies; a broken one is an error."""
 from pathlib import Path
 
 import yaml
 
 from core.ingest.jsonl import ArtifactInputError
+from core.resources import resource_path
 
 
 class ConfigError(ArtifactInputError):
@@ -12,7 +13,7 @@ class ConfigError(ArtifactInputError):
 
 def load_brittleness_settings(path="shenron.config.yml") -> dict:
     """Return the "brittleness" section, or {} if the file does not exist or omits it."""
-    path = Path(path)
+    path = Path(resource_path(str(path)))
     if not path.exists():
         return {}
     try:

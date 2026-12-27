@@ -441,7 +441,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break
@@ -487,7 +488,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break
@@ -530,7 +532,8 @@ def _legacy_dispatch():
                 "artifacts/demo/shenron_demo_run.jsonl",
                 "artifacts/shenron_demo_run.jsonl",
             ]
-            for c in candidates:
+            from core.resources import resource_path
+            for c in map(resource_path, candidates):
                 if _Path(c).exists():
                     events_path = c
                     break
