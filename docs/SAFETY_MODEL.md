@@ -38,18 +38,66 @@ A file takes the worst verdict among its records: FAIL, then INCOMPLETE, then UN
 
 PASS means that the records *declare* a complete contract. It does not prove what happened.
 
-## Declared and observed
+## Observation, enforcement and assurance
 
-While a layer runs, SHENRON observes it through Python's audit events and writes the result to `logs/layer_executions.jsonl`.
+These are three different things. SHENRON does all three, within limits.
+
+| | What it does | Where |
+|---|---|---|
+| **Observation** | Detects and records a prohibited action | `core/safety/observer.py` |
+| **Enforcement** | Stops the action before it takes effect | The same guard, raising inside Python's audit event |
+| **Assurance** | Leaves evidence of what was attempted, blocked or not checked | `logs/layer_executions.jsonl`, `artifact verify latest`, release gates |
+
+The guard covers a layer while it loads and while it runs.
+
+| Action | Result |
+|---|---|
+| Starting a process or shell, directly or through `os.system`, `popen`, `fork`, `exec` or `posix_spawn` | Blocked |
+| Connecting, binding, sending or looking up a name on the network | Blocked |
+| Writing, deleting, renaming, copying or changing permissions outside SHENRON's logs | Blocked |
+| Loading or calling native libraries through `ctypes`, opening a SQLite file outside the logs | Blocked |
+| Starting a thread, which could act after the layer ends, or signalling a process | Blocked |
+
+A blocked attempt is recorded and the layer is reported as failed, even if its code catches the error.
+
+Each execution record states `attempted`, `outcome` (`clean`, `blocked` or `observed`), `enforced`, and the fields that cannot be observed. It is tied by hash to the log records the layer wrote. SHENRON writes this record itself, so it is not independent proof. A release gate checks independently, by comparing the file system before and after a full run.
 
 | Contract field | Basis |
 |---|---|
-| `network_connection`, `subprocess_spawned`, `shell_invoked`, `real_file_written` | Observed |
+| `network_connection`, `subprocess_spawned`, `shell_invoked`, `real_file_written` | Observed and enforced |
 | `simulation_only`, `executable`, `payload_present`, `portable_adversarial_procedure` | Declared only; explicitly unverified |
 
-A layer seen doing something the contract rules out is reported as failed, whatever its records say. Campaign evidence carries only the four observed fields, so its verdict is INCOMPLETE.
+Campaign evidence carries only the four observed fields, so its verdict is INCOMPLETE.
 
-Observation has limits. Native code called through `ctypes` or an extension module can act without an audit event, and nothing is blocked. It is not isolation.
+### This is not a sandbox
+
+The guard protects against mistakes in SHENRON's own layers. It does not contain hostile code:
+
+- Code in the same process can switch the guard off. `tests/test_preventive_enforcement.py` demonstrates this.
+- Native code that is already loaded, or in an extension module, can act without an audit event. What Python reports also differs between versions.
+- Commands that are not layers, such as the ATT&CK download, are not guarded.
+
+### OS-level isolation
+
+To run layers you do not trust, use isolation that the operating system enforces. These options were tested with code that first switches the Python guard off, then deletes one file and creates two:
+
+| Setup | File deleted | Files created |
+|---|---|---|
+| Container, default settings, folder shared read-write | yes | yes |
+| Container, locked down as below | no | no |
+
+```bash
+mkdir -p shenron-logs
+podman run --rm --network none --read-only --cap-drop all \
+  --security-opt no-new-privileges --tmpfs /tmp \
+  -v "$PWD":/src:ro -v "$PWD/shenron-logs":/logs -w /tmp \
+  -e SHENRON_HOME=/logs -e PYTHONDONTWRITEBYTECODE=1 \
+  IMAGE python3 /src/shenron.py run all
+```
+
+`IMAGE` needs Python 3.10 or later with PyYAML and pySigma. A full run completes under these settings: all 61 layers pass and only `shenron-logs` changes.
+
+**Landlock** was also evaluated. It is a Linux feature that restricts a process without root. A prototype limited writes to the log folder and blocked TCP, and it stopped an escape that used native code. It does not stop new processes, works only on recent Linux kernels, and would need its own design and tests. It is not part of v0.4.5.
 
 ## What canonical synthetic layers are designed to avoid
 

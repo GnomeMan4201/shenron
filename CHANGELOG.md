@@ -11,7 +11,7 @@ All notable changes to SHENRON are documented here.
 **Evidence Integrity & Assurance.** This release corrects results; it adds no new simulation features. See `docs/RELEASE_NOTES_v0.4.5.md`.
 
 ### Withdrawn
-- Tags v0.1.0 to v0.4.1: some layers performed real actions, and validation passed without evidence
+- Tags v0.1.0 to v0.4.2: some layers performed real actions, and validation passed without evidence. See `docs/assurance/HISTORICAL_SAFETY_ADVISORY.md`
 
 ### Changed exit statuses
 - Commands exit nonzero when a layer crashes, evidence is missing or unreadable, an assumption is unsupported, `doctor` finds gaps, or `--validate` does not reach PASS
@@ -19,7 +19,7 @@ All notable changes to SHENRON are documented here.
 - `audit bundle` accepts campaign evidence only with `--allow-incomplete`
 
 ### Added
-- Runtime observation of every layer, recorded in `logs/layer_executions.jsonl`
+- A runtime guard that observes every layer and blocks processes, network use and outside file changes before they happen. It is not a sandbox; see `docs/SAFETY_MODEL.md`
 - Release gates: `scripts/check_release_gates.py`
 - CI on Python 3.13 and 3.14, and a check of the installed wheel outside the repository
 
