@@ -13,10 +13,10 @@ SPEC = (ROOT / "packaging" / "shenron.spec").read_text(encoding="utf-8")
 DEMO = ROOT / "artifacts" / "demo" / "shenron_demo_run.jsonl"
 
 
-def _audit(events, tmp_path):
+def _audit(events, tmp_path, *flags):
     return subprocess.run(
         [sys.executable, str(ROOT / "shenron.py"), "audit", "bundle",
-         "--events", str(events), "--out", str(tmp_path / "audit")],
+         "--events", str(events), "--out", str(tmp_path / "audit"), *flags],
         cwd=tmp_path, env={**os.environ, "SHENRON_HOME": str(tmp_path / "home")},
         capture_output=True, text=True, timeout=120,
     )
@@ -63,7 +63,7 @@ def test_documented_seeds_behave_as_described(tmp_path, seed, code, wording):
     assert result.returncode == code, result.stdout + result.stderr
 
 
-def test_documented_passing_audit_is_real(tmp_path):
+def test_documented_campaign_audit_is_real(tmp_path):
     events = tmp_path / "campaign.jsonl"
     subprocess.run(
         [sys.executable, str(ROOT / "shenron.py"), "campaign",
@@ -71,5 +71,7 @@ def test_documented_passing_audit_is_real(tmp_path):
         cwd=tmp_path, env={**os.environ, "SHENRON_HOME": str(tmp_path / "home")},
         check=True, capture_output=True, timeout=120,
     )
-    result = _audit(events, tmp_path)
+    assert "--allow-incomplete" in GUIDE
+    assert _audit(events, tmp_path).returncode == 1
+    result = _audit(events, tmp_path, "--allow-incomplete")
     assert result.returncode == 0, result.stdout + result.stderr
