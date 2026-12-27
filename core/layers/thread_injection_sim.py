@@ -9,6 +9,7 @@
 import hashlib
 import random
 from datetime import datetime, timezone
+from core.engine.layer_log import write_events
 from core.engine.payload_registry import register_payload
 
 MITRE_TECHNIQUES = ["T1055.003", "T1036", "T1070"]
@@ -97,6 +98,7 @@ def main():
         "no_payload_present": True,
     })
 
+    events = write_events(events)
     print(f"  [SHENRON]     thread_injection_sim")
     print(f"  [TECHNIQUE]   {', '.join(MITRE_TECHNIQUES)}")
     print(f"  [BEHAVIOR]    anti_forensic_noise_sim — {num_cycles} IO cycles + thread inventory + log rotation")
