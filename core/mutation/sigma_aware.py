@@ -5,6 +5,7 @@ Adds Sigma-targeted mutation capability on top of the existing engine.
 """
 import copy
 import random
+import sys
 from pathlib import Path
 from typing import List, Dict
 from core.mutation.engine import MutationResult
@@ -27,8 +28,9 @@ class SigmaTargetExtractor:
         for p in paths:
             try:
                 rules.append(load_sigma_rule(p))
-            except Exception:
-                pass
+            except Exception as exc:
+                reason = " ".join(str(exc).split())
+                print(f"  [WARN] {p}: left out of mutation testing: {reason}", file=sys.stderr)
         return rules
 
     def extract_targets(self, rules: list) -> Dict[str, List[str]]:

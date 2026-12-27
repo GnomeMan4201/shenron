@@ -120,7 +120,7 @@ def test_missing_default_artifact_is_structured_error(inputs, tmp_path, monkeypa
     assert caught.value.code == 3
     captured = capsys.readouterr()
     assert str(missing) in captured.err
-    rows = json.loads(captured.out[captured.out.index("\n[\n") + 1:])
+    rows = json.loads(captured.out)
     assert rows[0]["verdict"] == "ERROR" and str(missing) in rows[0]["error"]
 
 
