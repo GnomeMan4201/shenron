@@ -196,7 +196,10 @@ class CampaignBuilder:
             art["stage"] = stage.value
             art["timestamp"] = ts.isoformat()
             art.setdefault("simulation_only", True)
-            art.setdefault("safety", make_safe_record_fields())
+            if "safety" not in art:
+                # The layer did not state the contract; record who did.
+                art["safety"] = make_safe_record_fields()
+                art["safety_source"] = "campaign-builder"
             result.append(art)
         return result
 

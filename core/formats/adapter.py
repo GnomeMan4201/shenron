@@ -311,6 +311,13 @@ def write_splunk_hec(records: list, path: str):
 
 # ── CLI summary ───────────────────────────────────────────────────────────────
 
+def describe_simulation_flag(records: list) -> str:
+    """State how many records declare themselves simulated, instead of assuming all do."""
+    declared = sum(isinstance(r, dict) and r.get("simulation_only") is True for r in records)
+    text = f"simulation_only: true on {declared} of {len(records)} records"
+    return text if records and declared == len(records) else f"WARNING: {text}"
+
+
 def print_format_summary(records: list, out_paths: dict):
     print()
     print(f"  [FORMAT]      Export complete")
@@ -330,6 +337,5 @@ def print_format_summary(records: list, out_paths: dict):
         print(f"         -H 'Authorization: Splunk YOUR_HEC_TOKEN' \\")
         print(f"         -d @{out_paths['splunk_hec']}")
     print()
-    print(f"  ⚠  All events carry simulation_only: true")
-    print(f"     These are SYNTHETIC records. No real adversarial activity occurred.")
+    print(f"  [SAFETY]      {describe_simulation_flag(records)}")
     print()

@@ -16,18 +16,23 @@ class SafetyVerification:
     all_passed:             bool = False
     violations:             List[str] = field(default_factory=list)
     artifacts_checked:      int = 0
+    contract_complete:      bool = False
 
     @property
     def verdict(self) -> str:
-        """NOT VERIFIED when there were no artifacts, so an empty run is not a pass."""
+        """PASS only if every artifact meets the full contract in core.safety.contract."""
         if self.violations:
             return "FAIL"
         if self.artifacts_checked == 0:
             return "NOT VERIFIED"
-        return "PASS" if self.all_passed else "FAIL"
+        if not self.all_passed:
+            return "FAIL"
+        return "PASS" if self.contract_complete else "INCOMPLETE"
 
     def evaluate(self, artifacts: list) -> "SafetyVerification":
+        from core.safety.contract import verify_records
         self.artifacts_checked = len(artifacts)
+        self.contract_complete = verify_records(artifacts)["verdict"] == "PASS"
         for art in artifacts:
             if art.get("simulation_only") is not True:
                 self.violations.append(f"simulation_only missing or false in {art.get('artifact_id','?')}")

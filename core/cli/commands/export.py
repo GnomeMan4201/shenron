@@ -47,19 +47,19 @@ def _load_events(path):
 
 
 def _run_ecs(args):
-    from core.formats.adapter import write_ecs_bulk, write_ecs_array
+    from core.formats.adapter import describe_simulation_flag, write_ecs_bulk, write_ecs_array
     events = _load_events(args.events)
     if args.bulk:
         write_ecs_bulk(events, args.out)
     else:
         write_ecs_array(events, args.out)
     print(f"  [ECS]    {len(events)} events -> {args.out}")
-    print(f"  [SAFE]   simulation_only: true on all records")
+    print(f"  [SAFETY] {describe_simulation_flag(events)}")
 
 
 def _run_hec(args):
-    from core.formats.adapter import write_splunk_hec
+    from core.formats.adapter import describe_simulation_flag, write_splunk_hec
     events = _load_events(args.events)
     write_splunk_hec(events, args.out)
     print(f"  [HEC]    {len(events)} events -> {args.out}")
-    print(f"  [SAFE]   simulation_only: true on all records")
+    print(f"  [SAFETY] {describe_simulation_flag(events)}")

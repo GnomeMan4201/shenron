@@ -12,7 +12,7 @@ from core.reports.html_report import assess_safety, generate_html_report
 from core.safety.contract import make_safe_record_fields
 
 ROOT = Path(__file__).resolve().parents[1]
-SAFE = {"layer": "x", "simulation_only": True, "executable": False}
+SAFE = {"layer": "x", "simulation_only": True, "executable": False, "safety": make_safe_record_fields()}
 PAYLOAD = "<script>alert(1)</script>"
 
 
@@ -41,7 +41,7 @@ def _verdict(page):
     ({**SAFE, "simulation_only": False}, ("safety-fail", "UNSAFE")),
     ({**SAFE, "executable": True}, ("safety-fail", "UNSAFE")),
     ({**SAFE, "safety": {**make_safe_record_fields(), "payload_present": True}}, ("safety-fail", "UNSAFE")),
-    ({"layer": "x"}, ("safety-fail", "INCOMPLETE")),
+    ({"layer": "x", "simulation_only": True, "executable": False}, ("safety-fail", "INCOMPLETE")),
 ], ids=["safe", "not-simulated", "executable", "nested-payload", "undeclared"])
 def test_verdict_comes_from_the_records(html, record, expected):
     page = html([SAFE, record])
