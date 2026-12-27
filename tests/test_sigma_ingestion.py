@@ -168,7 +168,11 @@ def test_cli_clean_input_still_succeeds(inputs, backend, route, tmp_path):
                 str(rule.parent if route == "sigma-dir" else rule), "--events", str(artifact)]
     completed = cli(args, backend, tmp_path)
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert not completed.stderr
+    if backend == "fallback":
+        # Falling back must be announced, once, and nothing else may be printed.
+        assert completed.stderr.count("\n") == 1 and "pySigma is unavailable" in completed.stderr
+    else:
+        assert not completed.stderr
     assert "TRIGGERED" in completed.stdout
     if route == "validate":
         assert json_results(completed)[0]["error"] is None
