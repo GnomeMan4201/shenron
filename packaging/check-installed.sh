@@ -29,14 +29,19 @@ check "both licenses are installed" sh -c 'test "$(rpm -qL shenron | wc -l)" -eq
 check "quickstart" shenron quickstart
 check "campaign" shenron campaign --scenario apt29-style --output campaign.jsonl
 check "campaign evidence passes the audit" shenron audit bundle --events campaign.jsonl --out audit
-check "seeded assumptions" shenron --validate-all-assumptions --seed 2026110500 --scope-dir scoped
+check "passing seed" shenron --validate-all-assumptions --seed 2026110500 --scope-dir scoped
+check "failing seed fails and prints its replay command" fails_with "--seed 2026110506" shenron --validate-all-assumptions --seed 2026110506 --scope-dir scoped-negative
+check "scenario" shenron --scenario recon_to_exfil
+check "--report" shenron --report
+check "campaign evidence passes --verify-safety" shenron --verify-safety campaign.jsonl
 check "run all" shenron run all
 check "doctor" shenron doctor
 
-# What the guide says does not work
+# What the guide says fails
 check "bundled demo fails the audit" fails_with "Safety: FAIL (10 violations)" shenron audit bundle --events "$demo" --out demo-audit
 check "--demo needs a checkout" fails_with "generate_demo_artifacts.py" shenron --demo --out-dir demo-out
 check "--release-demo needs a checkout" fails_with "No module named 'scripts'" shenron --release-demo
-check "--report is broken" fails_with "generate_report.py" shenron --report
+check "bundled demo fails --verify-safety" fails_with "[VERDICT]     FAIL" shenron --verify-safety "$demo"
+check "bundled demo fails artifact verify" fails_with "[VERDICT]     FAIL" shenron artifact verify "$demo"
 
 exit "$failed"

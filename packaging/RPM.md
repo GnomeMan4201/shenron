@@ -37,9 +37,6 @@ These use developer files that the RPM does not include:
 | `health` | The test step fails. Run `shenron run all`, then `shenron health --skip-tests`. |
 | Dashboard (`app.py`) | Not packaged. |
 
-`--report` does not work from the RPM or from a checkout in this version. Use
-`shenron report html` or `--report-v2`.
-
 ## The bundled demo evidence fails the audit on purpose
 
 ```bash
@@ -54,17 +51,22 @@ it for the field-by-field count.
 
 To see an audit pass, use the `campaign` output from the quick start.
 
-`--verify-safety` reports the same failure but exits with status 0, so scripts
-should use `audit bundle`.
+`shenron --verify-safety FILE` and `shenron artifact verify FILE` check only the
+safety metadata. They exit 0 only if every line passes, so they also fail on this
+file.
 
 ## Repeatable results
 
-`--validate-all-assumptions` is randomized and sometimes reports one category as
-unsupported. Pass a seed for a stable result:
+`--validate-all-assumptions` and `health` generate new evidence with a random
+seed, so results vary and a category can legitimately be unsupported. Each run
+prints its seed. To replay a result, pass that seed:
 
 ```bash
-shenron --validate-all-assumptions --seed 2026110500 --scope-dir scoped
+shenron --validate-all-assumptions --seed 2026110506 --scope-dir scoped
 ```
+
+That example always reports `identity` as partly supported. Seed `2026110500`
+always passes.
 
 ## Bundled pySigma
 

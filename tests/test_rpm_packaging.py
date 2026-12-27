@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = (ROOT / "packaging" / "RPM.md").read_text(encoding="utf-8")
 SPEC = (ROOT / "packaging" / "shenron.spec").read_text(encoding="utf-8")
@@ -33,7 +35,7 @@ def test_guide_names_every_command_whose_script_is_not_packaged():
     install = SPEC.split("%install", 1)[1].split("%check", 1)[0]
     assert "scripts" not in install, "scripts are packaged now: update the guide"
     section = GUIDE.split("## Commands that need a source checkout", 1)[1].split("\n## ", 1)[0]
-    for command in ("--demo", "--release-demo", "health", "app.py", "--report"):
+    for command in ("--demo", "--release-demo", "health", "app.py"):
         assert f"`{command}`" in section
 
 
@@ -44,6 +46,21 @@ def test_documented_demo_audit_failure_is_real(tmp_path):
     assert result.returncode != 0
     assert "Safety: FAIL (10 violations)" in result.stdout
     assert "Safety: FAIL (10 violations)" in GUIDE
+
+
+@pytest.mark.parametrize("seed,code,wording", [
+    (2026110500, 0, "Seed `2026110500`\nalways passes"),
+    (2026110506, 1, "--seed 2026110506"),
+])
+def test_documented_seeds_behave_as_described(tmp_path, seed, code, wording):
+    assert wording in GUIDE
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "shenron.py"), "--validate-all-assumptions",
+         "--seed", str(seed), "--scope-dir", str(tmp_path / "scope")],
+        cwd=tmp_path, env={**os.environ, "SHENRON_HOME": str(tmp_path / "home")},
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == code, result.stdout + result.stderr
 
 
 def test_documented_passing_audit_is_real(tmp_path):
