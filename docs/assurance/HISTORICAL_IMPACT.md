@@ -32,6 +32,7 @@ Counting only what the telemetry contained, the same scenario gives 1 full match
 | [Observable Adversarial Behavior, Not Portable Adversarial Procedure](https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6) (`docs/devto_launch_article.md`) | 31/31, 100.0%, PASS; v0.1.0 "PASS verdict" | **Not supported** |
 | Same article | SHENRON contains no real network connections, subprocesses or shell execution | **Incorrect for the v0.1.0 tag.** See below |
 | SHENRON v0.3.3 article (`docs/articles/devto_v033_release.md`) | 45.0%, FAIL | Not affected: a different engine. Not independently reproduced |
+| Same article, footer | v0.3.3 "PASS verdict" | **Not supported.** v0.3.3 (`55e80c7`) has the same circular scorer |
 | `docs/report/index.html` | Durability results | Already verified in `docs/report/VERIFICATION.md` |
 
 The 31/31 result reproduces with no evidence: `docs/assurance/reproduce_launch_score.sh`.
