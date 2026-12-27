@@ -109,14 +109,14 @@ def shenron_home(tmp_path, monkeypatch):
 @pytest.mark.parametrize("name", ACTIONS)
 def test_observer_sees_real_actions(shenron_home, name):
     action, expected = ACTIONS[name]
-    with observe() as seen:
+    with observe(enforce=False) as seen:
         action(shenron_home)
     assert set(seen.violations) == expected, seen.events
 
 
 def test_writing_shenrons_own_log_is_not_a_violation(shenron_home):
     from core.config import artifact_log_path
-    with observe() as seen:
+    with observe(enforce=False) as seen:
         with open(artifact_log_path(), "a") as f:
             f.write("{}\n")
     assert not seen.violations, seen.events
@@ -125,11 +125,11 @@ def test_writing_shenrons_own_log_is_not_a_violation(shenron_home):
 def test_a_relocated_log_is_not_a_violation(shenron_home, monkeypatch):
     log = shenron_home / "elsewhere/run.jsonl"
     monkeypatch.setenv("SHENRON_SCOPED_LOG", str(log))
-    with observe() as seen:
+    with observe(enforce=False) as seen:
         log.parent.mkdir()
         log.write_text("{}\n")
     assert not seen.violations, seen.events
-    with observe() as seen:
+    with observe(enforce=False) as seen:
         (log.parent / "other").write_text("x")
     assert seen.violations == ["real_file_written"]
 
@@ -156,15 +156,15 @@ def _executions(home):
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX commands")
 def test_a_layer_that_declares_safety_but_spawns_a_process_fails(shenron_home, layer, capsys):
     assert layer(lambda: os.system("true")) is False
-    assert "UNSAFE: observed" in capsys.readouterr().out
+    assert "UNSAFE: blocked" in capsys.readouterr().out
     (entry,) = _executions(shenron_home)
-    assert entry["completed"] is False and entry["observed"]["subprocess_spawned"] is True
+    assert entry["completed"] is False and entry["attempted"]["subprocess_spawned"] is True
 
 
 def test_a_clean_layer_records_what_was_and_was_not_observable(shenron_home, layer):
     assert layer(lambda: None) is True
     (entry,) = _executions(shenron_home)
-    assert entry["observed"] == dict.fromkeys(OBSERVED_FIELDS, False)
+    assert entry["attempted"] == dict.fromkeys(OBSERVED_FIELDS, False)
     assert entry["not_observable"] == list(UNOBSERVED_FIELDS)
     assert entry["artifact_evidence"]["end"] > entry["artifact_evidence"]["start"]
 
@@ -184,7 +184,7 @@ def test_observed_behavior_overrides_a_complete_declaration(shenron_home, tmp_pa
     def executions(spawned):
         (logs / "layer_executions.jsonl").write_text(json.dumps(
             {"layer": "x", "artifact_evidence": span,
-             "observed": {**dict.fromkeys(OBSERVED_FIELDS, False), "subprocess_spawned": spawned}}) + "\n")
+             "outcome": "blocked" if spawned else "clean"}) + "\n")
         return run_cli(tmp_path, "artifact", "verify", "latest")
     assert executions(False).returncode == 0
     unsafe = executions(True)

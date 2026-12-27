@@ -22,10 +22,10 @@ def _apply_observations(result, run):
     from core.reports.run_evidence import run_observations
     from core.safety.contract import DECLARED
     executions = run_observations(run)
-    unsafe = [e for e in executions if any(e["observed"].values())]
+    unsafe = [e for e in executions if e["outcome"] != "clean"]
     if unsafe:
         result["verdict"] = "FAIL"
-        result["basis"] = "observed unsafe behavior in: " + ", ".join(sorted({e["layer"] for e in unsafe}))
+        result["basis"] = "prohibited actions, " + ", ".join(sorted({f"{e['outcome']} in {e['layer']}" for e in unsafe}))
     elif executions:
         result["basis"] = (f"{DECLARED}; {len(executions)} layer execution(s) were also observed "
                            "without network, process, shell or outside file activity")

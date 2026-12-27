@@ -50,7 +50,18 @@
         "tests/test_fail_closed_safety.py::test_a_layer_that_declares_safety_but_spawns_a_process_fails",
         "tests/test_fail_closed_safety.py::test_observed_behavior_overrides_a_complete_declaration",
         "tests/test_layer_failure_propagation.py::test_campaign_does_not_invent_evidence_for_a_failed_layer",
-        "tests/test_release_gates.py::test_layers_do_nothing_unsafe_when_observed"
+        "tests/test_release_gates.py::test_layers_do_nothing_unsafe_when_observed",
+        "tests/test_release_gates.py::test_a_full_run_writes_only_to_its_own_home"
+      ]
+    },
+    "preventive-enforcement": {
+      "requirement": "Prohibited actions by a layer are stopped before they take effect, and still reported",
+      "tests": [
+        "tests/test_preventive_enforcement.py::test_action_is_blocked_before_it_takes_effect",
+        "tests/test_preventive_enforcement.py::test_nothing_reaches_the_network",
+        "tests/test_preventive_enforcement.py::test_a_layer_cannot_hide_an_attempt_by_catching_the_error",
+        "tests/test_preventive_enforcement.py::test_code_that_runs_while_a_layer_loads_is_guarded_too",
+        "tests/test_preventive_enforcement.py::test_historical_unsafe_behavior_is_blocked"
       ]
     },
     "public-claims": {

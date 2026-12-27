@@ -1,12 +1,19 @@
-"""Observe what a simulation layer does while it runs.
+"""Observe what a simulation layer does while it runs, and block what it must not do.
 
-Python reports process, shell, network and file operations as audit events. The
-observer records them, so four contract fields can rest on what happened and not
-on what a layer says about itself.
+Python raises an audit event before it starts a process, uses the network or
+changes a file. SHENRON uses those events for two separate jobs:
 
-Limits: native code called through ctypes or an extension module can act without
-an audit event, and nothing here blocks an action. This is observation, not
-isolation. The other contract fields cannot be observed this way at all.
+  Observation  records the action, so four contract fields can rest on what
+               happened and not on what a layer says about itself.
+  Enforcement  raises an error inside the event, which stops the action before
+               it has any effect.
+
+This is a guard against mistakes in SHENRON's own layers, not a sandbox. Native
+code, for example a libc function called through ctypes, acts without an event.
+The guard therefore also blocks loading native libraries, which closes the usual
+route but not every one: code that is already loaded, or that removes the guard
+from memory, is not stopped. Run untrusted code only under OS-level isolation;
+see docs/SAFETY_MODEL.md.
 """
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -23,10 +30,19 @@ _NETWORK = {"socket.bind", "socket.connect", "socket.getaddrinfo", "socket.getho
             "socket.gethostbyname", "socket.getnameinfo", "socket.sendmsg", "socket.sendto"}
 _PROCESS = {"os.exec", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.startfile",
             "pty.spawn", "subprocess.Popen"}
-_FILE = {"os.chmod", "os.chown", "os.link", "os.mkdir", "os.remove", "os.rename", "os.rmdir",
-         "os.symlink", "os.truncate", "os.utime", "shutil.copyfile", "shutil.move", "shutil.rmtree"}
+_FILE = {"os.chmod", "os.chown", "os.link", "os.mkdir", "os.remove", "os.rename", "os.removexattr",
+         "os.rmdir", "os.setxattr", "os.symlink", "os.truncate", "os.utime", "shutil.copyfile", "shutil.move", "shutil.rmtree"}
+# Actions with no contract field of their own: native code, which raises no further
+# events; threads, which can act after the layer returns; and signals to processes.
+_OTHER = {"ctypes.call_function", "ctypes.cdata", "ctypes.cdata/buffer", "ctypes.dlopen", "ctypes.dlsym",
+          "ctypes.dlsym/handle", "ctypes.string_at", "ctypes.wstring_at", "_thread.start_joinable_thread",
+          "_thread.start_new_thread", "os.kill", "os.killpg", "signal.pthread_kill"}
 _SHELLS = {"sh", "bash", "dash", "zsh", "ksh", "fish", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh"}
 _MAX_EVENTS = 20
+
+
+class ActionBlocked(PermissionError):
+    """A layer tried to do something the safety contract rules out."""
 
 
 @dataclass
@@ -36,15 +52,24 @@ class Observation:
     shell_invoked: bool = False
     subprocess_spawned: bool = False
     events: list = field(default_factory=list)
+    attempts: int = 0
+    enforced: bool = False
+    other_prohibited: bool = False  # See _OTHER.
 
     @property
     def violations(self) -> list:
-        return [name for name in OBSERVED_FIELDS if getattr(self, name)]
+        """What the layer did, or tried to do: attempts count even when blocked."""
+        return [name for name in (*OBSERVED_FIELDS, "other_prohibited") if getattr(self, name)]
+
+    @property
+    def outcome(self) -> str:
+        return "clean" if not self.violations else "blocked" if self.enforced else "observed"
 
     def fields(self) -> dict:
         return {name: getattr(self, name) for name in OBSERVED_FIELDS}
 
     def _mark(self, event, detail, *names):
+        self.attempts += 1
         for name in names:
             setattr(self, name, True)
         if len(self.events) < _MAX_EVENTS:
@@ -87,6 +112,11 @@ def _classify(event, args, observation, roots):
             observation._mark(event, paths, "real_file_written")
     elif event in _NETWORK:
         observation._mark(event, args[1:] or args, "network_connection")
+    elif event in _OTHER:
+        observation._mark(event, args[:1], "other_prohibited")
+    elif event == "sqlite3.connect":  # SQLite writes from C, without an "open" event.
+        if args[0] not in (":memory:", b":memory:") and not _inside(args[0], roots):
+            observation._mark(event, args[0], "real_file_written")
     elif event == "os.system":
         observation._mark(event, args[0], "subprocess_spawned", "shell_invoked")
     elif event in _PROCESS:
@@ -98,21 +128,28 @@ def _classify(event, args, observation, roots):
 
 
 def _hook(event, args):
-    for observation, roots in list(_active):
+    for observation, roots in tuple(_active):
+        before = observation.attempts
         try:
             _classify(event, args, observation, roots)
         except Exception as exc:  # An event that cannot be read is not evidence of safety.
             observation._mark(event, f"could not be classified: {exc!r}", *OBSERVED_FIELDS)
+        if observation.enforced and observation.attempts > before:
+            raise ActionBlocked(f"SHENRON blocked {observation.events[-1]}")
 
 
 @contextmanager
-def observe():
-    """Yield an Observation that records everything the block does."""
+def observe(enforce: bool = True):
+    """Yield an Observation that records what the block does.
+
+    enforce: also stop each prohibited action before it happens. The attempt is
+    recorded either way, so code that catches the error is still reported.
+    """
     global _installed
     if not _installed:
         sys.addaudithook(_hook)  # Audit hooks cannot be removed; this one idles when unused.
         _installed = True
-    observation = Observation()
+    observation = Observation(enforced=enforce)
     entry = (observation, (Path(os.path.abspath(get_log_dir())), Path(os.path.abspath(artifact_log_path()))))
     _active.append(entry)
     try:

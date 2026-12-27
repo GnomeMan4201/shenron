@@ -149,6 +149,6 @@ def run_observations(run: dict) -> list:
         entry = json.loads(line)
         inner = entry["artifact_evidence"]
         if inner["log"] == span["log"] and span["start"] <= inner["start"] and inner["end"] <= span["end"] \
-                and (inner["end"] > inner["start"] or any(entry["observed"].values())):
+                and (inner["end"] > inner["start"] or entry["outcome"] != "clean"):
             entries.append(entry)
     return entries
