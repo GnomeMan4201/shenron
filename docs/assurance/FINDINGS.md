@@ -1,6 +1,6 @@
 # Evidence-integrity findings
 
-Audit of SHENRON at `94a9e1b`, 2026-12-26. It asks one question: can SHENRON report success that its evidence does not support?
+Audit of SHENRON at `94a9e1b`, 2026-12-26. The fixes in #92 to #100 merged the same day, ending at `5d073dc`. It asks one question: can SHENRON report success that its evidence does not support?
 
 **Confirmed** means a command or test reproduced the defect. **Suspected** means it was seen in code or data and not proven. See [HISTORICAL_IMPACT.md](HISTORICAL_IMPACT.md) for the effect on earlier results.
 
@@ -12,7 +12,7 @@ Most findings share one of three causes:
 2. **Failure was treated as absence.** Errors were swallowed, then reported as "nothing wrong".
 3. **Each output decided for itself.** The CLI, JSON, HTML and dashboard each had their own rule for success.
 
-## Confirmed, fixed on `main`
+## Confirmed, fixed before this audit widened
 
 | Defect | PR | Regression test |
 |---|---|---|
@@ -22,7 +22,7 @@ Most findings share one of three causes:
 | Run commands mixed evidence from earlier runs | #90 | `tests/test_run_scoped_evidence.py` |
 | HTML report hard-coded PASS and did not escape evidence | #91 | `tests/test_html_report_safety.py` |
 
-## Confirmed, fix proposed
+## Confirmed, fixed by #92 to #100
 
 | Area | Defect | PR | Regression test |
 |---|---|---|---|

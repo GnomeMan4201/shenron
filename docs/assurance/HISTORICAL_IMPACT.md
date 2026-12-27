@@ -65,18 +65,18 @@ No committed artifact contains evidence invented by the campaign builder.
 
 ## Your own saved outputs
 
-Revalidate anything produced by these commands. "Open" means until the listed PR merges.
+Revalidate anything produced by these commands. All listed PRs merged on 2026-12-26; no tagged release contains them yet, so v0.4.4 is still affected.
 
 | Output | Affected from | Until | Why |
 |---|---|---|---|
 | `--validate` | 2026-05-16 | `c3c1124`, 2026-06-22 | Circular match |
 | `--validate`, `--report-v2`, `--compare` | 2026-05-16 | #90 | Mixed evidence from earlier runs |
 | HTML reports | 2026-05-17 or earlier | #91, then #96 | PASS was hard-coded. **Evidence was not escaped, so do not open old HTML reports built from untrusted evidence** |
-| `doctor` | 2026-06-02 | open, #93 | Pooled runs |
-| Operator dashboard and screenshots | 2026-06-06 | open, #97 | Matched text, not results |
-| Campaign evidence | 2026-06-22 | open, #92 | May contain invented records; look for `stub_artifact` |
-| `--validate-sigma`, `--validate-sigma-dir`, `--report-html`, `--quickstart` | 2026-06-25 | open, #98 | Used the limited engine |
-| `validate --scenario` | 2026-06-26 | open, #99 | Scored the demo |
+| `doctor` | 2026-06-02 | #93 | Pooled runs |
+| Operator dashboard and screenshots | 2026-06-06 | #97 | Matched text, not results |
+| Campaign evidence | 2026-06-22 | #92 | May contain invented records; look for `stub_artifact` |
+| `--validate-sigma`, `--validate-sigma-dir`, `--report-html`, `--quickstart` | 2026-06-25 | #98 | Used the limited engine |
+| `validate --scenario` | 2026-06-26 | #99 | Scored the demo |
 
 ## How to revalidate
 
