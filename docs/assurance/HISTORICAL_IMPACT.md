@@ -88,6 +88,7 @@ Revalidate anything produced by these commands. All listed PRs merged on 2026-12
 |---|---|---|---|
 | `--validate` | 2026-05-16 | `c3c1124`, 2026-06-22 | Circular match |
 | `--validate`, `--report-v2`, `--compare` | 2026-05-16 | #90 | Mixed evidence from earlier runs |
+| Findings recorded by bananaTREE runs | 2026-05-16 | #103 | Copied from the scenario file, not detected |
 | HTML reports | 2026-05-17 or earlier | #91, then #96 | PASS was hard-coded. **Evidence was not escaped, so do not open old HTML reports built from untrusted evidence** |
 | `doctor` | 2026-06-02 | #93 | Pooled runs |
 | Operator dashboard and screenshots | 2026-06-06 | #97 | Matched text, not results |

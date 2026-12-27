@@ -27,7 +27,7 @@ Layer Loader               core/engine/layer_loader.py
 discover canonical -> exec into registry -> log load
 |
 v
-50 Simulation Layers       core/layers/Each layer emits structured JSONL:
+61 Simulation Layers       core/layers/Each layer emits structured JSONL:
 {
 artifact_id, session_id, layer, phase,
 timestamp, behavior_class,
@@ -94,7 +94,7 @@ dict. Every campaign produces a cycle with run_id, phase results, MITRE aggregat
 **core/scenarios/runner.py** — Loads scenario JSON, validates layer names, executes
 phases in order, writes timeline records, returns BananaTreeCycle.
 
-**core/layers/ (50 files)** — Each layer has a @register_payload-decorated main().
+**core/layers/ (61 files)** — Each layer has a @register_payload-decorated main().
 Generates synthetic JSONL, writes to simulation_artifacts.jsonl. Every artifact
 carries the safety contract. No layer performs real I/O beyond writing to the log.
 
@@ -143,7 +143,7 @@ are present, and path configuration respects environment variables.
 
 ## Data flow in one line
 
-Scenario JSON -> runner -> bananaTREE phases -> 50 layers -> JSONL artifacts ->
+Scenario JSON -> runner -> bananaTREE phases -> 61 layers -> JSONL artifacts ->
 evidence loader + safety verifier -> expectation scorer -> coverage report ->
 10-section markdown report.
 

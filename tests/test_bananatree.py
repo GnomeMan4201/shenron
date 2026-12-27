@@ -60,11 +60,11 @@ def test_phase_summary_has_all_phases():
     for phase in Phase:
         assert phase.value in summary
 
-def test_phase_summary_layer_counts_sum_to_51():
+def test_phase_summary_counts_every_layer():
     manifest = json.loads(Path("shenron_manifest.json").read_text())["layers"]
     summary = build_phase_summary(manifest)
     total = sum(v["layer_count"] for v in summary.values())
-    assert total == 59
+    assert total == len(manifest)
 
 def test_execute_phase_has_persistence_layers():
     manifest = json.loads(Path("shenron_manifest.json").read_text())["layers"]

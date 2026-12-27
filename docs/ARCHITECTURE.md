@@ -7,7 +7,7 @@ shenron.py              — CLI entrypoint (~37KB, legacy dispatch preserved)
 core/
 cli/                  — subcommand grammar (Priority 1)
 commands/           — run, sigma, assumption, schema, export, history, artifact, report
-layers/               — 50 canonical simulation layers
+layers/               — 61 canonical simulation layers
 engine/               — layer loader, payload registry, scenario engine
 layer_loader.py     — discover_canonical() filters mutation variants
 payload_registry.py — @register_payload decorator
@@ -38,7 +38,7 @@ artifacts/demo/         — committed demo artifact (102 events, 23 MITRE techni
 tests/                  — 335 tests
 ## Layer system
 
-`discover_canonical()` in `core/engine/layer_loader.py` filters the 50 canonical layers
+`discover_canonical()` in `core/engine/layer_loader.py` filters the 61 canonical layers
 from mutation variants using a naming convention heuristic. Variants have 6-character
 alphanumeric suffixes (e.g. `adaptive_layer_selector_PTYLo3.py`). Only the shortest-named
 file per layer type is loaded and executed.
