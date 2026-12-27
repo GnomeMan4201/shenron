@@ -47,7 +47,8 @@ def _handle_verify(args):
 
     reports_dir = Path("reports")
     reports_dir.mkdir(exist_ok=True)
-    out_md = reports_dir / f"safety_verification_{Path(jsonl_path).stem.replace(" ", "_")}.md"
+    stem = Path(jsonl_path).stem.replace(" ", "_")
+    out_md = reports_dir / f"safety_verification_{stem}.md"
     out_md.write_text(verification_to_markdown(result, source=jsonl_path))
     print(f"  [REPORT]      {out_md}")
     if result["verdict"] != "PASS":
