@@ -18,7 +18,17 @@ _SUBCOMMANDS = frozenset({
     "campaign", "compare-scenarios", "validate",
 })
 
-def main():
+def _drift_exit_code(report) -> int:
+    """0 current, 2 stale, 3 when ATT&CK data was unavailable and nothing was checked."""
+    if report.stale:
+        return 2
+    if report.unknown:
+        print("  [ERROR] ATT&CK data unavailable: techniques were not checked.", file=sys.stderr)
+        return 3
+    return 0
+
+
+def _dispatch():
     from core.cli import print_banner, build_parser
     if len(sys.argv) == 2 and sys.argv[1] in ("-V", "--version"):
         from core.version import get_version
@@ -43,7 +53,7 @@ def main():
         out_md = _Path("reports") / "mitre_drift_report.md"
         out_md.write_text(drift_report_to_markdown(report), encoding="utf-8")
         print(f"  [REPORT] {out_md}")
-        sys.exit(2 if report.stale else 0)
+        sys.exit(_drift_exit_code(report))
     first = sys.argv[1] if len(sys.argv) > 1 else None
 
     # Bare invocation, --help, or unrecognized first arg → show new parser help
@@ -74,8 +84,7 @@ def main():
             out_md = _Path("reports") / "mitre_drift_report.md"
             out_md.write_text(drift_report_to_markdown(report), encoding="utf-8")
             print(f"  [REPORT] {out_md}")
-            if report.stale:
-                sys.exit(2)
+            sys.exit(_drift_exit_code(report))
         elif hasattr(args, "func"):
             args.func(args)
         else:
@@ -83,6 +92,16 @@ def main():
         return
     from core.cli.commands.legacy import _legacy_dispatch
     _legacy_dispatch()
+
+def main():
+    """Report unusable evidence as exit 3, never as a traceback or a result."""
+    from core.ingest.jsonl import ArtifactInputError
+    try:
+        _dispatch()
+    except ArtifactInputError as exc:
+        print(f"  [ERROR] {exc}", file=sys.stderr)
+        sys.exit(3)
+
 
 if __name__ == "__main__":
     main()

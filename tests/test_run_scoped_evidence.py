@@ -98,7 +98,8 @@ def test_unsafe_record_affects_only_its_own_run(home):
     log.write_text(json.dumps({"artifact_id": "old", "layer": "beacon_emitter_cloak",
                                "simulation_only": False, "executable": True}) + "\n")
     run_scenario(home)
-    assert "Safety contract: PASS" in v2_events(home)[1]
+    # Layer logs do not state the whole contract, so INCOMPLETE is the best result.
+    assert "Safety contract: INCOMPLETE" in v2_events(home)[1]
 
 
 @pytest.mark.parametrize("layer", ["llm_shroud_writer", "dependency_confusion_sim"])

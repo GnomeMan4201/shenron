@@ -8,12 +8,16 @@
       "description": "Profile entropy distribution patterns",
       "layers": [
         "entropy_injection_sim",
-        "entropy_flux_disruptor",
-        "entropy_seeder_sim"
+        "entropy_flux_disruptor"
       ],
       "expected_findings": [
         "log_high_entropy_non_logging_source",
-        "multi_vector_entropy_fingerprint",
+        "multi_vector_entropy_fingerprint"
+      ],
+      "unimplemented_layers": [
+        "entropy_seeder_sim"
+      ],
+      "unimplemented_findings": [
         "ml_path_entropy_seed"
       ]
     },
@@ -21,12 +25,16 @@
       "description": "Generate obfuscation-shaped telemetry",
       "layers": [
         "payload_hash_shuffler",
-        "entropy_anchor_sim",
-        "payload_timing_sim",
         "llm_shroud_writer"
       ],
       "expected_findings": [
-        "md5_derived_filename_pattern",
+        "md5_derived_filename_pattern"
+      ],
+      "unimplemented_layers": [
+        "entropy_anchor_sim",
+        "payload_timing_sim"
+      ],
+      "unimplemented_findings": [
         "temp_file_create_delete_5s",
         "time_gated_obfuscation"
       ]

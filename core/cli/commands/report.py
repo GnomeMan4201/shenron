@@ -41,6 +41,8 @@ def _handle_html(args):
         "mitre_coverage": {},
     }
 
+    from core.ingest.jsonl import load_evidence
+    load_evidence(events_path)
     arts    = load_artifacts(events_path)
     report_data["safety"] = assess_safety(arts)
     mitre   = Counter()

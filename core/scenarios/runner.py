@@ -18,10 +18,8 @@ MANIFEST_PATH = Path(__file__).parent.parent.parent / "shenron_manifest.json"
 
 
 def _load_manifest_index() -> dict:
-    if not MANIFEST_PATH.exists():
-        return {}
-    manifest = json.loads(MANIFEST_PATH.read_text())
-    return {layer["name"]: layer for layer in manifest.get("layers", [])}
+    from core.manifest import load_manifest_index
+    return load_manifest_index(MANIFEST_PATH)
 
 
 def _write_timeline(record: dict):
@@ -127,10 +125,14 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
                 payload_registry.clear()
                 ok, err = load_layer(layer_name, canonical[layer_name])
                 if ok:
-                    payload_registry.run(layer_name)
-                    result.layers_run.append(layer_name)
-                    if verbose:
-                        print(f"           → executed")
+                    if payload_registry.run(layer_name):
+                        result.layers_run.append(layer_name)
+                        if verbose:
+                            print(f"           → executed")
+                    else:
+                        result.errors.append(f"{layer_name}: layer did not complete")
+                        if verbose:
+                            print(f"           → FAILED")
                 else:
                     result.errors.append(f"{layer_name}: {err}")
             else:

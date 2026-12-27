@@ -7,8 +7,6 @@ import sys
 import os
 import argparse
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
 from core.engine import payload_registry
 from core.engine.scenario_engine import run_scenario, list_scenarios, BUILTIN_SCENARIOS
 from core.reports.evidence import load_latest_report, load_report_by_run_id
@@ -26,6 +24,13 @@ from core.engine.layer_loader import (
     load_all, load_layer, discover_canonical,
     get_by_category, CATEGORIES, _TYPE_TO_CAT
 )
+
+def _require_file(path):
+    from pathlib import Path
+    from core.ingest.jsonl import ArtifactInputError
+    if not Path(path).is_file():
+        raise ArtifactInputError(f"Evidence file not found: {path}")
+
 
 BANNER = "  SHENRON // polymorphic framework // LANimals collective // gnomeman4201"
 DIVIDER = "  " + "=" * 70
@@ -107,6 +112,7 @@ def cmd_run(args):
     print()
     print(f"  {ok_count} ok  |  {fail_count} failed")
     print()
+    return ok_count > 0 and fail_count == 0
 
 def cmd_layer(args):
     """--layer <name> [--dry-run] (legacy single-layer interface)"""
@@ -241,16 +247,21 @@ def _legacy_dispatch():
         if scope_out:
             import os as _os
             _os.environ["SHENRON_SCOPED_LOG"] = scope_out
-        cmd_run(args)
+        completed = cmd_run(args)
         if scope_out:
             print(f"  [SCOPED OUTPUT] {scope_out}")
+        if not completed:
+            sys.exit(1)
     elif args.categories:   cmd_run(type('A', (), {
                                 'run': args.categories,
                                 'dry_run': args.dry_run
-                            })())
+                            })()) or sys.exit(1)
     elif args.layer:        cmd_layer(args)
     elif args.stats:        cmd_stats(args)
-    elif args.scenario:     run_scenario(args.scenario, dry_run=args.dry_run)
+    elif args.scenario:
+        outcome = run_scenario(args.scenario, dry_run=args.dry_run)
+        if outcome is None or any(r["status"].startswith("failed") for r in outcome[1]):
+            sys.exit(1)
     elif args.scenarios:    list_scenarios()
     elif getattr(args, 'quickstart', False):
         run_quickstart(out_dir=getattr(args, 'quickstart_out', None))
@@ -264,39 +275,22 @@ def _legacy_dispatch():
     elif getattr(args, 'report_html', False):
         from core.cli.commands.report import _handle_html
         _handle_html(args)
-    elif getattr(args, 'validate_sigma', None):
-        rule_path   = args.validate_sigma
-        events_path = getattr(args, 'events', None)
-        if not events_path:
-            print("  [!] --validate-sigma requires --events <jsonl>")
+    elif getattr(args, 'validate_sigma', None) or getattr(args, 'validate_sigma_dir', None):
+        from types import SimpleNamespace
+        from core.cli.commands import sigma as sigma_commands
+        if not args.events:
+            p.error("--validate-sigma and --validate-sigma-dir require --events <jsonl>")
+        request = SimpleNamespace(rule=args.validate_sigma, dir=args.validate_sigma_dir,
+                                  events=args.events, match_mode="strict")
+        if args.validate_sigma:
+            sigma_commands._handle_validate(request)
         else:
-            result = evaluate_sigma_rule(rule_path, events_path)
-            print_sigma_result(result)
-            record_validation(result, 'sigma')
-    elif getattr(args, 'validate_sigma_dir', None):
-        events_path = getattr(args, 'events', None)
-        if not events_path:
-            print("  [!] --validate-sigma-dir requires --events <jsonl>")
-        else:
-            from pathlib import Path as _P
-            rules = sorted(_P(args.validate_sigma_dir).rglob('*.yml'))
-            if not rules:
-                print(f"  [!] No .yml files in {args.validate_sigma_dir}")
-            else:
-                print(f"\n  Evaluating {len(rules)} rule(s)\n")
-                counts = {}
-                for rp in rules:
-                    r = evaluate_sigma_rule(str(rp), events_path)
-                    v = r.verdict.value
-                    counts[v] = counts.get(v, 0) + 1
-                    mark = {"TRIGGERED":"+","PARTIAL":"~","NOT_TRIGGERED":"-","UNSUPPORTED":"?"}.get(v," ")
-                    print(f"  [{mark}] {v:15s}  {r.rule_title}")
-                print(f"\n  Summary: {counts}\n")
+            sigma_commands._handle_validate_dir(request)
     elif getattr(args, 'compare_assumptions', None):
         events_path = getattr(args, 'events', None)
         yamls = args.compare_assumptions
         if not events_path:
-            print("  [!] --compare-assumptions requires --events <jsonl>")
+            p.error("--compare-assumptions requires --events <jsonl>")
         else:
             print(f"\n  Artifact: {events_path}\n")
             for yaml_path in yamls:
@@ -330,8 +324,9 @@ def _legacy_dispatch():
         yaml_path  = args.validate_assumption
         events_path = getattr(args, 'events', None)
         if not events_path:
-            print("  [!] --validate-assumption requires --events <jsonl>")
+            p.error("--validate-assumption requires --events <jsonl>")
         else:
+            _require_file(events_path)
             result = validate_assumption(yaml_path, events_path)
             print_assumption_result(result)
             record_validation(result, 'assumption')
@@ -341,10 +336,12 @@ def _legacy_dispatch():
                 arts = load_artifact_jsonl(events_path)
                 scope_path = generate_scope_report(result, arts)
                 print(f"  [+] Scope report: {scope_path}")
+            if result.status.value != "SUPPORTED":
+                sys.exit(1)
     elif getattr(args, 'compare_assumptions', None):
         events_path = getattr(args, 'events', None)
         if not events_path:
-            print("  [!] --compare-assumptions requires --events <jsonl>")
+            p.error("--compare-assumptions requires --events <jsonl>")
         else:
             print(f"\n  Artifact: {events_path}\n")
             for yaml_path in args.compare_assumptions:
@@ -375,6 +372,7 @@ def _legacy_dispatch():
         cov = score_by_run_id(run_id) if run_id != 'latest' else score_latest()
         if cov is None:
             print(f'  [!] No campaign run found for: {run_id}')
+            sys.exit(1)
         else:
             print(f'\n  [VALIDATION]  {cov.campaign_name}')
             print(f'  [RUN_ID]      {cov.run_id}')
@@ -450,15 +448,8 @@ def _legacy_dispatch():
             print("  [!] No events file found. Run --demo first or pass --events PATH")
             sys.exit(1)
 
-        records = []
-        with open(events_path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    try:
-                        records.append(_json.loads(line))
-                    except _json.JSONDecodeError:
-                        pass
+        from core.ingest.jsonl import load_evidence
+        records = load_evidence(events_path)
 
         out_dir = getattr(args, "out_dir", None) or "artifacts/mutations"
 
@@ -504,15 +495,8 @@ def _legacy_dispatch():
             print("  [!] No events file found. Run --demo first or pass --events PATH")
             sys.exit(1)
 
-        records = []
-        with open(events_path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    try:
-                        records.append(_json.loads(line))
-                    except _json.JSONDecodeError:
-                        pass
+        from core.ingest.jsonl import load_evidence
+        records = load_evidence(events_path)
 
         out_dir = getattr(args, "out_dir", None) or "artifacts/demo"
         _os.makedirs(out_dir, exist_ok=True)
@@ -564,6 +548,8 @@ def _legacy_dispatch():
             arts = load_artifact_jsonl(events_path)
             scope_path = generate_scope_report(result, arts)
             print(f"  [+] Scope report: {scope_path}")
+        if result.status.value != "SUPPORTED":
+            sys.exit(1)
 
     elif args.release_demo:
         from scripts.release_demo import run_release_demo
@@ -745,6 +731,7 @@ def _legacy_dispatch():
         rpt = load_report_by_run_id(run_id) if run_id != 'latest' else load_latest_report()
         if rpt is None:
             print(f'  [!] No report found for: {run_id}')
+            sys.exit(1)
         else:
             from pathlib import Path as _P
             cov = None

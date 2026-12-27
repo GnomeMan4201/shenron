@@ -148,6 +148,23 @@ BUILTIN_SCENARIOS = {
 }
 
 # ── Engine ────────────────────────────────────────────────────────────────────
+def _run_phase_scenario(path, dry_run, verbose):
+    """Run a bananaTREE scenario file, such as those in scenarios/examples."""
+    from core.scenarios.runner import ScenarioValidationError, run_scenario as run_phases
+    try:
+        cycle = run_phases(path, dry_run=dry_run, verbose=verbose)
+    except ScenarioValidationError as exc:
+        print(f"  [!] {exc}")
+        return None
+    results = []
+    for phase, outcome in cycle.phases.items():
+        results += [{"stage": phase.value, "layer": layer,
+                     "status": "dry-run-ok" if dry_run else "executed"} for layer in outcome.layers_run]
+        results += [{"stage": phase.value, "layer": error.split(":")[0],
+                     "status": f"failed: {error}"} for error in outcome.errors]
+    return cycle.run_id, results
+
+
 def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
     # Load scenario definition
     if scenario_name_or_path in BUILTIN_SCENARIOS:
@@ -158,7 +175,18 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
             print(f"  [!] Scenario not found: {scenario_name_or_path}")
             print(f"  Built-in: {', '.join(BUILTIN_SCENARIOS.keys())}")
             return None
-        scenario = json.loads(p.read_text())
+        try:
+            scenario = json.loads(p.read_text())
+        except ValueError as exc:
+            print(f"  [!] Scenario is not valid JSON: {p}: {exc}")
+            return None
+        if isinstance(scenario, dict) and "phases" in scenario:
+            return _run_phase_scenario(p, dry_run, verbose)
+        missing_keys = [k for k in ("name", "description", "stages", "mitre_coverage")
+                        if not isinstance(scenario, dict) or k not in scenario]
+        if missing_keys:
+            print(f"  [!] Scenario {p} is missing: {', '.join(missing_keys)}")
+            return None
 
     scenario_id = str(uuid.uuid4())
     base_time = datetime.now(timezone.utc)
@@ -230,10 +258,11 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
             payload_registry.clear()
             ok, err = load_layer(layer, canonical[layer])
             if ok:
-                payload_registry.run(layer)
-                results.append({"stage": i+1, "layer": layer, "status": "executed"})
+                # run() returns False when the layer raised, None when it never registered.
+                status = "executed" if payload_registry.run(layer) else "failed: layer did not complete"
+                results.append({"stage": i+1, "layer": layer, "status": status})
                 if verbose:
-                    print(f"  status          : executed\n")
+                    print(f"  status          : {status}\n")
             else:
                 results.append({"stage": i+1, "layer": layer, "status": f"failed: {err}"})
                 if verbose:

@@ -17,6 +17,7 @@ Field mapping (Sigma -> SHENRON artifact):
 """
 
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from core.sigma.model import (
@@ -424,6 +425,18 @@ def _eval_ast(node: dict, block_results: dict, block_names: list) -> bool:
 
 # ── Main evaluator ────────────────────────────────────────────────────────────
 
+_fallback_warned = False
+
+
+def _warn_fallback(reason) -> None:
+    """Say once that the limited evaluator is in use: its verdicts can differ."""
+    global _fallback_warned
+    if not _fallback_warned:
+        _fallback_warned = True
+        print(f"  [WARN] pySigma is unavailable ({reason}); using SHENRON's limited "
+              "evaluator, whose verdicts can differ.", file=sys.stderr)
+
+
 def evaluate_sigma_rule(rule_path, artifact_path,
                         match_mode: str = "strict",
                         prefer_pysigma: bool = True) -> SigmaResult:
@@ -447,7 +460,9 @@ def evaluate_sigma_rule(rule_path, artifact_path,
             from core.sigma.pysigma_bridge import (
                 evaluate_with_pysigma, BridgeVerdict, pysigma_available
             )
-            if pysigma_available():
+            if not pysigma_available():
+                _warn_fallback("the sigma package cannot be imported")
+            else:
                 bridge_result = evaluate_with_pysigma(
                     str(rule_path), str(artifact_path), match_mode=match_mode
                 )
@@ -482,8 +497,8 @@ def evaluate_sigma_rule(rule_path, artifact_path,
                     )
         except ArtifactInputError:
             raise  # Ingestion failures must not become successful fallback matching.
-        except ImportError:
-            pass  # pySigma not installed: fall through to the custom evaluator
+        except ImportError as exc:
+            _warn_fallback(exc)
         except Exception as exc:
             # A crash while matching must be reported, not turned into a miss
             # by an evaluator that does not understand the rule's modifiers.
