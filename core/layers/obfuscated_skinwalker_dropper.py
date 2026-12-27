@@ -1,3 +1,4 @@
+from core.engine.layer_log import write_events
 from core.engine.payload_registry import register_payload
 
 #!/usr/bin/env python3
@@ -98,6 +99,7 @@ def main():
         "subprocess_called":  False,
     })
 
+    events = write_events(events)
     print(f"  [SHENRON]     obfuscated_skinwalker_dropper")
     print(f"  [TECHNIQUE]   {', '.join(MITRE_TECHNIQUES)}")
     print(f"  [BEHAVIOR]    binary_masquerade_sim + {dropper_behavior}")

@@ -2,6 +2,7 @@
 from collections import Counter
 import json
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -74,3 +75,26 @@ def test_git_does_not_ignore_layers():
 def test_git_still_ignores_generated_variants():
     variants = ["beacon_emitter_cloak_6Ng0b1_iE3GB2", "stealth_mimic_abcdE1_XYZabc"]
     assert ignored(*variants) == variants
+
+
+# These report on SHENRON itself or supply data to other layers.
+WITHOUT_TELEMETRY = {"mutation_history", "polymorph_chain_stats", "social_botnet_corpus"}
+
+
+@pytest.fixture(scope="module")
+def recorded_layers(tmp_path_factory):
+    home = tmp_path_factory.mktemp("home")
+    result = subprocess.run([sys.executable, str(ROOT / "shenron.py"), "run", "all"], cwd=home, text=True,
+                            env={**os.environ, "SHENRON_HOME": str(home)}, capture_output=True, timeout=180)
+    assert result.returncode == 0, result.stdout[-2000:]
+    return [json.loads(line) for line in
+            (home / "logs/simulation_artifacts.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_every_layer_records_its_telemetry(recorded_layers):
+    assert {r["layer"] for r in recorded_layers} == set(discover_canonical()) - WITHOUT_TELEMETRY
+
+
+def test_every_record_can_be_identified(recorded_layers):
+    assert not [r["layer"] for r in recorded_layers if not r.get("artifact_id")]
+    assert len({r["artifact_id"] for r in recorded_layers}) == len(recorded_layers)
