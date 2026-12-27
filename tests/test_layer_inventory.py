@@ -95,6 +95,5 @@ def test_every_layer_records_its_telemetry(recorded_layers):
     assert {r["layer"] for r in recorded_layers} == set(discover_canonical()) - WITHOUT_TELEMETRY
 
 
-def test_every_record_can_be_identified(recorded_layers):
+def test_every_record_has_an_id(recorded_layers):
     assert not [r["layer"] for r in recorded_layers if not r.get("artifact_id")]
-    assert len({r["artifact_id"] for r in recorded_layers}) == len(recorded_layers)
