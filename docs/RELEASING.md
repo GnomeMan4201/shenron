@@ -27,7 +27,7 @@ The GitHub release is the public release record. This repository does not claim 
 python3 scripts/check_release_version.py
 python3 -m pytest tests/ -q
 python3 shenron.py run all --dry-run
-python3 shenron.py --validate-all-assumptions
+python3 shenron.py --validate-all-assumptions --seed 2026110500
 python3 -m build
 ```
 
