@@ -68,6 +68,10 @@ install -Dpm 0755 packaging/shenron.sh %{buildroot}%{_bindir}/%{name}
 install -d %{buildroot}%{_docdir}/%{name}
 install -pm 0644 README.md CHANGELOG.md SECURITY.md packaging/RPM.md \
     %{buildroot}%{_docdir}/%{name}/
+# The safety documents that README.md and SECURITY.md link to
+install -d %{buildroot}%{_docdir}/%{name}/docs/assurance
+install -pm 0644 docs/SAFETY_MODEL.md docs/RELEASE_NOTES_v%{version}.md %{buildroot}%{_docdir}/%{name}/docs/
+install -pm 0644 docs/assurance/*.md %{buildroot}%{_docdir}/%{name}/docs/assurance/
 %py_byte_compile %{python3} "$appdir"
 
 %check

@@ -32,6 +32,7 @@ exits() {
 
 check "guide is registered as documentation" sh -c "rpm -qd shenron | grep -qx $guide"
 check "guide is readable" test -r "$guide"
+check "safety documents are installed" test -r /usr/share/doc/shenron/docs/SAFETY_MODEL.md -a -r /usr/share/doc/shenron/docs/assurance/HISTORICAL_SAFETY_ADVISORY.md
 check "installed files are unmodified" rpm -V shenron
 check "both licenses are installed" sh -c 'test "$(rpm -qL shenron | wc -l)" -eq 2'
 
