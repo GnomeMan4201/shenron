@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
-from core.safety.contract import make_safe_record_fields
+from core.safety.observer import UNOBSERVED_FIELDS
 
 
 class CampaignStage(str, Enum):
@@ -180,21 +180,9 @@ class CampaignBuilder:
                     ) from exc
 
         if not artifacts:
-            # Fallback stub if layer emits nothing
-            artifacts = [{
-                "artifact_id": str(uuid.uuid4()),
-                "session_id": self.session_id,
-                "layer": layer_name,
-                "phase": stage.value,
-                "mitre_techniques": ["T1000"],
-                "behavior_class": f"{layer_name}_sim",
-                "detection_opportunities": ["simulation_detection_opp"],
-                "simulation_only": True,
-                "safety": make_safe_record_fields(),
-                # Marks a placeholder: the layer emitted nothing for this stage.
-                "stub_artifact": True,
-            }]
+            raise LayerExecutionError(f"Layer '{layer_name}' wrote no records at stage {stage.value}")
 
+        observation = payload_registry.last_observation
         # Inject campaign fields into all artifacts
         result = []
         for art in artifacts:
@@ -204,11 +192,12 @@ class CampaignBuilder:
             art["campaign_id"] = self.campaign_id
             art["stage"] = stage.value
             art["timestamp"] = ts.isoformat()
-            art.setdefault("simulation_only", True)
             if "safety" not in art:
-                # The layer did not state the contract; record who did.
-                art["safety"] = make_safe_record_fields()
-                art["safety_source"] = "campaign-builder"
+                # State only what was observed while the layer ran. The other
+                # fields stay out, so the contract reads as INCOMPLETE.
+                art["safety"] = observation.fields()
+                art["safety_source"] = "observed-during-execution"
+                art["safety_unverified"] = list(UNOBSERVED_FIELDS)
             result.append(art)
         return result
 

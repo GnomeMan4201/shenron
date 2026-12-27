@@ -8,7 +8,7 @@ simulation run. The records include generator output and supplemental layer
 records. A declared flag is not independently observed runtime behavior.
 
 **Records checked:** 50  
-**Strict nested contract verdict:** FAIL  
+**Strict nested contract verdict:** INCOMPLETE  
 **Complete records:** 40  
 **Records missing required nested fields:** 10  
 **Incorrect nested field values recorded:** 0

@@ -92,10 +92,10 @@ def assess_safety(artifacts: list) -> dict:
     """Summarise what the records declare about safety.
 
     UNSAFE if any record contradicts a check, NOT VERIFIED without records,
-    PASS only if every record meets the full contract, otherwise INCOMPLETE.
+    otherwise the verdict from core.safety.contract.
     """
     from core.safety.contract import verify_records
-    complete = verify_records(artifacts)["verdict"] == "PASS"
+    contract = verify_records(artifacts)["verdict"]
     checks = {label: {"unsafe": 0, "undeclared": 0} for label, _ in _SAFETY_CHECKS}
     violations = []
     for index, record in enumerate(artifacts, 1):
@@ -109,8 +109,8 @@ def assess_safety(artifacts: list) -> dict:
             elif not all(stated):
                 checks[label]["unsafe"] += 1
                 violations.append(f"record {index}: {label}")
-    verdict = ("UNSAFE" if violations else "NOT VERIFIED" if not artifacts
-               else "PASS" if complete else "INCOMPLETE")
+    verdict = ("UNSAFE" if violations or contract == "FAIL" else
+               "NOT VERIFIED" if not artifacts else contract)
     return {"verdict": verdict, "violations": violations, "checks": checks,
             "records": len(artifacts)}
 

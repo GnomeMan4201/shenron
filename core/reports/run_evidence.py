@@ -136,3 +136,19 @@ def run_evidence_bytes(run: dict) -> bytes:
     if span["end"] <= span["start"]:
         return b""
     return _read(get_log_dir() / span["log"], span["start"], span["end"])
+
+
+def run_observations(run: dict) -> list:
+    """Return the layer_execution entries recorded while this run held the log."""
+    span = run.get("artifact_evidence")
+    path = get_log_dir() / "layer_executions.jsonl"
+    if not isinstance(span, dict) or not path.exists():
+        return []
+    entries = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        inner = entry["artifact_evidence"]
+        if inner["log"] == span["log"] and span["start"] <= inner["start"] and inner["end"] <= span["end"] \
+                and (inner["end"] > inner["start"] or any(entry["observed"].values())):
+            entries.append(entry)
+    return entries

@@ -38,6 +38,7 @@ def run_audit_bundle(
     assumptions_dir: str,
     out_dir: str,
     verbose: bool = True,
+    allow_incomplete: bool = False,
 ) -> dict:
     from core.schema.validator import validate_events_file
     from core.sigma.evaluator import evaluate_sigma_rule
@@ -80,7 +81,7 @@ def run_audit_bundle(
     events = _load_events(events_path)
     contract_check = verify_records(events)
     safety_violations = [
-        f"record {violation['index'] + 1}: {violation['fields']}"
+        f"record {violation['index'] + 1} {violation['verdict']}: {violation['fields']}"
         for violation in contract_check["violations"]
     ]
     safety_verdict = contract_check["verdict"]
@@ -93,11 +94,14 @@ def run_audit_bundle(
     }
     safety_path = out / "safety_verification.json"
     safety_path.write_text(json.dumps(safety_data, indent=2))
-    _p(f"  Safety: {safety_verdict} ({len(safety_violations)} violations)")
+    _p(f"  Safety: {safety_verdict} ({len(safety_violations)} of {len(events)} records do not pass)")
     _p(f"   -> {safety_path}")
     _p("")
-    if safety_verdict != "PASS":
+    accepted = {"PASS"} | ({"INCOMPLETE", "UNVERIFIED"} if allow_incomplete else set())
+    if safety_verdict not in accepted:
         _p("  Audit bundle aborted: safety contract is incomplete or invalid.")
+        if safety_verdict in ("INCOMPLETE", "UNVERIFIED"):
+            _p("  To build it anyway, labelled as such, add --allow-incomplete.")
         return {
             "ok": False,
             "error": "safety_validation_failed",
@@ -335,7 +339,8 @@ def run_audit_bundle(
         f"  --events {events_path} \\",
         f"  --rules {rules_dir} \\",
         f"  --assumptions {assumptions_dir} \\",
-        f"  --out {out_dir}",
+        f"  --out {out_dir}" + (" \\" if allow_incomplete else ""),
+        *(["  --allow-incomplete"] if allow_incomplete else []),
         "```",
         "",
         "## Summary",

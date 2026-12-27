@@ -17,6 +17,20 @@ def register(subparsers):
     ver.set_defaults(func=_handle_verify)
 
 
+def _apply_observations(result, run):
+    """Fail the run if any of its layers was seen doing what the contract rules out."""
+    from core.reports.run_evidence import run_observations
+    from core.safety.contract import DECLARED
+    executions = run_observations(run)
+    unsafe = [e for e in executions if any(e["observed"].values())]
+    if unsafe:
+        result["verdict"] = "FAIL"
+        result["basis"] = "observed unsafe behavior in: " + ", ".join(sorted({e["layer"] for e in unsafe}))
+    elif executions:
+        result["basis"] = (f"{DECLARED}; {len(executions)} layer execution(s) were also observed "
+                           "without network, process, shell or outside file activity")
+
+
 def _handle_verify(args):
     """Exit 0 only when every line meets the contract."""
     from pathlib import Path
@@ -36,7 +50,8 @@ def _handle_verify(args):
             print(f"  [!] Evidence {load_run_evidence(runs[-1]).basis}")
             sys.exit(1)
         jsonl_path = f"latest run {runs[-1]['run_id']}"
-        result = verify_lines(data.decode("utf-8", errors="replace").splitlines())
+        result = verify_lines(data.decode("utf-8", errors="replace").splitlines(), recorded_run=True)
+        _apply_observations(result, runs[-1])
     else:
         jsonl_path = args.jsonl
         if not Path(jsonl_path).exists():

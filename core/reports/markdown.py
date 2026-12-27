@@ -26,15 +26,19 @@ def _safe_badge(passed: bool) -> str:
     return "✅ PASS" if passed else "❌ FAIL"
 
 
-def _safety_badge(report: ShenronReport, passed: bool) -> str:
+def _safety_badge(report: ShenronReport, passed: bool, name: str = "") -> str:
     if report.safety.verdict == "NOT VERIFIED":
         return "⚪ NOT VERIFIED (no artifacts)"
+    if passed and name in report.safety.undeclared:
+        return "⚪ NOT DECLARED by every record"
     return _safe_badge(passed)
 
 
 def _overall_badge(report: ShenronReport) -> str:
     if report.safety.verdict == "INCOMPLETE":
         return "⚪ INCOMPLETE (records do not state the full contract)"
+    if report.safety.verdict == "UNVERIFIED":
+        return "⚪ UNVERIFIED (records carry no safety metadata)"
     return _safety_badge(report, report.safety.all_passed)
 
 
@@ -74,7 +78,7 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     safety_status = "**All safety contract checks passed.**" if report.safety.all_passed         else f"**⚠ {len(report.safety.violations)} safety violation(s) detected.**"
     if report.safety.verdict == "NOT VERIFIED":
         safety_status = "**No artifacts from this run are available, so its safety contract was not verified.**"
-    elif report.safety.verdict == "INCOMPLETE":
+    elif report.safety.verdict in ("INCOMPLETE", "UNVERIFIED"):
         safety_status = ("**No record contradicts the safety contract, but some do not state all of it, "
                          "so it is not verified.**")
     a(safety_status)
@@ -215,11 +219,11 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     a("")
     a("| Check | Result |")
     a("|-------|--------|")
-    a(f"| `simulation_only: true` | {_safety_badge(report, report.safety.simulation_only)} |")
-    a(f"| `executable: false` | {_safety_badge(report, report.safety.executable_false)} |")
-    a(f"| `no_payload_present: true` | {_safety_badge(report, report.safety.no_payload_present)} |")
-    a(f"| `network_calls_made: false` | {_safety_badge(report, report.safety.network_calls_false)} |")
-    a(f"| `processes_spawned: false` | {_safety_badge(report, report.safety.processes_spawned_false)} |")
+    a(f"| `simulation_only: true` | {_safety_badge(report, report.safety.simulation_only, 'simulation_only')} |")
+    a(f"| `executable: false` | {_safety_badge(report, report.safety.executable_false, 'executable')} |")
+    a(f"| `no_payload_present: true` | {_safety_badge(report, report.safety.no_payload_present, 'payload_present')} |")
+    a(f"| `network_calls_made: false` | {_safety_badge(report, report.safety.network_calls_false, 'network_connection')} |")
+    a(f"| `processes_spawned: false` | {_safety_badge(report, report.safety.processes_spawned_false, 'subprocess_spawned')} |")
     a(f"| **Overall** | {_overall_badge(report)} |")
     a("")
     if report.safety.violations:
