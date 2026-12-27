@@ -60,7 +60,7 @@ BENIGN_EVENTS = REPO / "artifacts" / "benign_demo.jsonl"
 # catch false positives on other generators' events.
 INTENDED_LAYERS = {
     "shenron_beacon.yml": {"beacon_emitter_cloak"},
-    "shenron_covert_channel.yml": {"covert_socket_relay"},
+    "shenron_covert_channel.yml": {"covert_socket_relay", "packet_covert_channel_sim"},
     "shenron_transient_exfil_shell.yml": {"transient_exfil_sim"},
     "shenron_llm_manipulation.yml": {"llm_prompt_injector", "llm_echo_chamber", "llm_shroud_writer"},
 }
@@ -101,6 +101,16 @@ def _hits(rule_path, events):
 
 def _strip(events):
     return [{k: v for k, v in e.items() if k not in LABEL_FIELDS} for e in events]
+
+
+def test_covert_channel_rule_detects_packet_header_carriers():
+    """The packet layer picks its carrier at random, so check every one it can pick."""
+    from core.layers import packet_covert_channel_sim as layer
+    carriers = {t["type"] for t in layer.FAKE_COVERT_CHANNELS}
+    detected = {c for c in carriers if _hits(RULES / "c2" / "shenron_covert_channel.yml",
+                                             [{"channel_type_sim": c, "encoding_sim": "xor_sim"}])}
+    # The rule does not cover the IPv6 flow label, DNS or HTTP carriers.
+    assert detected == {"icmp_timing", "tcp_seq_lsb"}
 
 
 def test_every_converted_rule_has_intended_layers():
