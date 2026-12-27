@@ -36,14 +36,15 @@ def _log_execution(name, status, notes="", artifacts=()):
 def run(name, **kwargs):
     fn = get(name)
     if fn is None: return None
-    from core.reports.run_evidence import artifacts_since, log_position
-    start = log_position()
-    try:
-        fn(**kwargs)
-        _log_execution(name, "executed", artifacts=artifacts_since(start))
-        return True
-    except Exception as e:
-        _log_execution(name, "exec_failed", str(e))
-        print(f"[!] {name}: {e}")
-        return False
+    from core.reports.run_evidence import artifacts_since, exclusive_run, log_position
+    with exclusive_run():
+        start = log_position()
+        try:
+            fn(**kwargs)
+            _log_execution(name, "executed", artifacts=artifacts_since(start))
+            return True
+        except Exception as e:
+            _log_execution(name, "exec_failed", str(e))
+            print(f"[!] {name}: {e}")
+            return False
 def clear(): _REGISTRY.clear()

@@ -11,6 +11,7 @@ from core.bananatree.cycle import BananaTreeCycle, Phase, PhaseResult, SAFETY_CO
 from core.engine.layer_loader import discover_canonical, load_layer
 from core.engine import payload_registry
 from core.config import artifact_log_path, timeline_log_path, mutation_history_path, get_report_dir
+from core.reports.run_evidence import artifacts_since, evidence_range, exclusive_run, log_position
 
 ARTIFACT_LOG  = artifact_log_path()
 TIMELINE_LOG  = timeline_log_path()
@@ -60,6 +61,14 @@ def validate_layers(scenario: dict, canonical: dict) -> list:
     return []
 
 
+def _observed(expected: list, artifacts: list) -> list:
+    """Return the expected findings that appear as a signal in the telemetry."""
+    from core.validation.scorer import _artifact_signals, _normalize
+    seen = {_normalize(signal) for artifact in artifacts for signal in _artifact_signals(artifact)}
+    return [finding for finding in expected if _normalize(finding) in seen]
+
+
+@exclusive_run()
 def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) -> BananaTreeCycle:
     scenario  = load_scenario(scenario_path)
     canonical = discover_canonical()
@@ -78,7 +87,6 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
         print(f"  [MODE]        {'DRY RUN' if dry_run else 'SIMULATE'}")
         print()
 
-    from core.reports.run_evidence import evidence_range, log_position
     evidence_start = log_position()
 
     _write_timeline({
@@ -94,6 +102,7 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
         phase  = Phase(phase_value)
         result = cycle.start_phase(phase)
         layers = phase_def.get("layers", [])
+        phase_start = log_position()
 
         if verbose:
             print(f"  ── {phase.value} ──")
@@ -140,8 +149,10 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
                 if verbose:
                     print(f"           → dry-run-ok")
 
-        for finding in phase_def.get("expected_findings", []):
-            result.findings.append(finding)
+        expected = phase_def.get("expected_findings", [])
+        result.findings.extend(_observed(expected, artifacts_since(phase_start)))
+        if verbose and expected and not dry_run:
+            print(f"  [FINDINGS]    {len(result.findings)} of {len(expected)} expected signals observed")
 
         _write_timeline({
             "record_type": "bananatree_phase_end",
@@ -149,6 +160,7 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
             "phase": phase.value,
             "layers_run": result.layers_run,
             "findings": result.findings,
+            "expected_findings": expected,
             "errors": result.errors,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
