@@ -93,6 +93,10 @@ SCENARIOS: dict[str, list[tuple[CampaignStage, str]]] = {
 }
 
 
+class LayerExecutionError(RuntimeError):
+    """A layer failed, so its stage has no real evidence and none may be invented."""
+
+
 class CampaignBuilder:
     """
     Constructs campaigns from defined scenarios, threading session and actor IDs
@@ -151,7 +155,10 @@ class CampaignBuilder:
         # Ensure layer is loaded and run it
         if layer_name not in payload_registry.list_registered():
             load_all()
-        payload_registry.run(layer_name)
+        if not payload_registry.run(layer_name):
+            raise LayerExecutionError(
+                f"Layer '{layer_name}' failed at stage {stage.value}; no campaign was produced"
+            )
 
         try:
             with open(log_path, encoding="utf-8") as f:
@@ -167,8 +174,10 @@ class CampaignBuilder:
             if line:
                 try:
                     artifacts.append(_json.loads(line))
-                except Exception:
-                    pass
+                except ValueError as exc:
+                    raise LayerExecutionError(
+                        f"Layer '{layer_name}' wrote a record that is not JSON: {exc}"
+                    ) from exc
 
         if not artifacts:
             # Fallback stub if layer emits nothing

@@ -81,3 +81,5 @@ def handle(args):
     print()
     print(f"  {ok_count} ok  |  {fail_count} failed")
     print()
+    if fail_count or not ok_count:
+        sys.exit(1)
