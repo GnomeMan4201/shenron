@@ -79,7 +79,7 @@ def test_valid_outcomes_are_success(neutral_inputs, backend, route, matched, tmp
     completed = cli(args_for(route, rule, evidence), backend, tmp_path)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     # The limited fallback evaluator may announce itself; nothing else is expected.
-    assert not [line for line in completed.stderr.splitlines() if "[WARN]" not in line]
+    assert not [line for line in completed.stderr.splitlines() if "pySigma is unavailable" not in line]
     if route.endswith("dir"):
         expected = "TRIGGERED" if matched else "NOT_TRIGGERED"
         assert re.search(r"^\s+\[[+-]\]\s+" + expected + r"\s+", completed.stdout, re.M)
