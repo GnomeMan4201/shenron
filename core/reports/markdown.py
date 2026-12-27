@@ -26,6 +26,12 @@ def _safe_badge(passed: bool) -> str:
     return "✅ PASS" if passed else "❌ FAIL"
 
 
+def _safety_badge(report: ShenronReport, passed: bool) -> str:
+    if report.safety.verdict == "NOT VERIFIED":
+        return "⚪ NOT VERIFIED (no artifacts)"
+    return _safe_badge(passed)
+
+
 def render_markdown(report: ShenronReport, validation=None) -> str:
     lines = []
     a = lines.append
@@ -37,7 +43,9 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     a(f"> **Run ID:** `{report.run_id}`  ")
     a(f"> **Generated:** {report.generated_at[:19]} UTC  ")
     a(f"> **Mode:** {'DRY RUN' if report.dry_run else 'SIMULATION'}  ")
-    a(f"> **Safety Contract:** {_safe_badge(report.safety.all_passed)}  ")
+    a(f"> **Safety Contract:** {_safety_badge(report, report.safety.all_passed)}  ")
+    if report.evidence_basis:
+        a(f"> **Evidence:** {report.total_events} artifacts, {report.evidence_basis}  ")
     a(f"")
     a("---")
     a("")
@@ -57,6 +65,8 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
       f"were produced. All output is synthetic JSONL telemetry for detector training.")
     a("")
     safety_status = "**All safety contract checks passed.**" if report.safety.all_passed         else f"**⚠ {len(report.safety.violations)} safety violation(s) detected.**"
+    if report.safety.verdict == "NOT VERIFIED":
+        safety_status = "**No artifacts from this run are available, so its safety contract was not verified.**"
     a(safety_status)
     a("")
     a("---")
@@ -191,16 +201,16 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     # ── Safety Contract Verification ──────────────────────────────────────────
     a("## Safety Contract Verification")
     a("")
-    a("Every simulation artifact was verified against the SHENRON safety contract.")
+    a(f"{report.safety.artifacts_checked} simulation artifact(s) were checked against the SHENRON safety contract.")
     a("")
     a("| Check | Result |")
     a("|-------|--------|")
-    a(f"| `simulation_only: true` | {_safe_badge(report.safety.simulation_only)} |")
-    a(f"| `executable: false` | {_safe_badge(report.safety.executable_false)} |")
-    a(f"| `no_payload_present: true` | {_safe_badge(report.safety.no_payload_present)} |")
-    a(f"| `network_calls_made: false` | {_safe_badge(report.safety.network_calls_false)} |")
-    a(f"| `processes_spawned: false` | {_safe_badge(report.safety.processes_spawned_false)} |")
-    a(f"| **Overall** | {_safe_badge(report.safety.all_passed)} |")
+    a(f"| `simulation_only: true` | {_safety_badge(report, report.safety.simulation_only)} |")
+    a(f"| `executable: false` | {_safety_badge(report, report.safety.executable_false)} |")
+    a(f"| `no_payload_present: true` | {_safety_badge(report, report.safety.no_payload_present)} |")
+    a(f"| `network_calls_made: false` | {_safety_badge(report, report.safety.network_calls_false)} |")
+    a(f"| `processes_spawned: false` | {_safety_badge(report, report.safety.processes_spawned_false)} |")
+    a(f"| **Overall** | {_safety_badge(report, report.safety.all_passed)} |")
     a("")
     if report.safety.violations:
         a("### Violations")
@@ -208,7 +218,7 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
         for v in report.safety.violations:
             a(f"- ⚠ {v}")
         a("")
-    else:
+    elif report.safety.artifacts_checked:
         a("No violations detected. All simulation artifacts conform to the safety contract.")
         a("")
     a("---")
