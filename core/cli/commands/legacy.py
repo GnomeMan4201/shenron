@@ -7,8 +7,6 @@ import sys
 import os
 import argparse
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
 from core.engine import payload_registry
 from core.engine.scenario_engine import run_scenario, list_scenarios, BUILTIN_SCENARIOS
 from core.reports.evidence import load_latest_report, load_report_by_run_id
