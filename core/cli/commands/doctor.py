@@ -1,4 +1,5 @@
 """core/cli/commands/doctor.py — field emission coverage diagnostics"""
+import sys
 
 
 KEY_FIELDS = {
@@ -56,10 +57,11 @@ def register(subparsers):
         "--campaign", action="store_true",
         help="run brittleness check on most recent campaign artifacts",
     )
-    p.set_defaults(func=_handle_doctor)
+    p.set_defaults(func=lambda args: sys.exit(_handle_doctor(args)))
 
 
-def _handle_doctor(args):
+def _handle_doctor(args) -> int:
+    """Return 0 only when every layer's latest execution emits every field."""
     import json
     from pathlib import Path
     if getattr(args, "campaign", False):
@@ -70,11 +72,11 @@ def _handle_doctor(args):
         campaigns_dir = _Path("artifacts/campaigns")
         if not campaigns_dir.exists():
             print("  [!] No campaigns found in artifacts/campaigns/")
-            return
+            return 1
         files = sorted(campaigns_dir.glob("*.jsonl"), key=_os.path.getmtime, reverse=True)
         if not files:
             print("  [!] No campaign JSONL files found.")
-            return
+            return 1
         latest_file = files[0]
         print(f"\n  [DOCTOR] Loading latest campaign: {latest_file}")
         events = []
@@ -109,7 +111,7 @@ def _handle_doctor(args):
         sigma_dir = "sigma/rules"
         if not _os.path.exists(sigma_dir):
             print("  [!] Sigma rules dir not found. Cannot score.")
-            return
+            return 1
         scorer = BrittlenessScorer(sigma_dir)
         report = scorer.score_campaign(c)
         print(f"  [STRESS] Campaign ID: {c.campaign_id}")
@@ -120,7 +122,7 @@ def _handle_doctor(args):
         md_path.parent.mkdir(parents=True, exist_ok=True)
         md_path.write_text(report.report_to_markdown())
         print("\n  [MD]       " + str(md_path))
-        return
+        return 0
 
     from core.config import artifact_log_path
 
@@ -132,7 +134,7 @@ def _handle_doctor(args):
     if not p.exists():
         print(f"\n  [!] Artifact log not found: {events_path}")
         print(f"  Run: python3 shenron.py run all\n")
-        return
+        return 1
 
     check_fields = SIGMA_FIELDS if getattr(args, "full", False) else KEY_FIELDS
     filter_layer = getattr(args, "layer", None)
@@ -140,16 +142,30 @@ def _handle_doctor(args):
     # Build per-layer field inventory
     layer_fields: dict[str, set] = {}
     layer_counts: dict[str, int] = {}
-    with open(p) as f:
-        for line in f:
+    # The log accumulates, so judge each layer on its latest execution only.
+    # Otherwise fields from an old run would hide a gap in the current one.
+    execution: dict[str, object] = {}
+    unreadable: list[int] = []
+    previous = None
+    with open(p, encoding="utf-8", errors="replace") as f:
+        for number, line in enumerate(f, 1):
             line = line.strip()
             if not line:
                 continue
             try:
                 r = json.loads(line)
             except json.JSONDecodeError:
+                r = None
+            if not isinstance(r, dict):
+                unreadable.append(number)
                 continue
             layer = r.get("layer", "unknown")
+            # Layers without a session ID write one uninterrupted block per execution.
+            session = r.get("session_id") or (execution.get(layer) if layer == previous else number)
+            if execution.get(layer) != session:
+                execution[layer] = session
+                layer_fields.pop(layer, None)
+            previous = layer
             if filter_layer and layer != filter_layer:
                 continue
             if layer not in layer_fields:
@@ -166,7 +182,7 @@ def _handle_doctor(args):
             print(f"\n  [!] No records found for layer: {filter_layer}\n")
         else:
             print(f"\n  [!] No records in: {events_path}\n")
-        return
+        return 1
 
     # Compute results
     ok_layers = []
@@ -204,9 +220,12 @@ def _handle_doctor(args):
         print()
 
     # Summary verdict
-    if n_gap == 0:
+    if unreadable:
+        shown = ", ".join(map(str, unreadable[:5]))
+        print(f"  [FAIL] {len(unreadable)} unreadable line(s): {shown}")
+    elif n_gap == 0:
         print(f"  [PASS] All {total} layers emit all {mode} fields.")
-    else:
+    if n_gap:
         pct = round(n_ok / total * 100, 1)
         print(f"  [GAPS] {n_gap}/{total} layers missing fields ({pct}% coverage).")
         print()
@@ -222,10 +241,15 @@ def _handle_doctor(args):
             "ok": n_ok,
             "gaps": n_gap,
             "coverage_pct": round(n_ok / total * 100, 1) if total else 0,
-            "pass": n_gap == 0,
+            "pass": n_gap == 0 and not unreadable,
+            "unreadable_lines": unreadable,
             "gap_layers": [
                 {"layer": layer, "events": count, "missing": missing}
                 for layer, missing, count in gap_layers
             ],
         }
         print(_json.dumps(result, indent=2))
+
+    if n_gap or unreadable:
+        return 1
+    return 0
