@@ -216,8 +216,10 @@ What SHENRON's own experiments have established, so its results are read at the 
 
 | Surface | Repository evidence |
 |---|---|
-| CI | [Python 3.10–3.12 test matrix plus safety, package, ATT&CK drift, and assumption jobs](.github/workflows/ci.yml) |
-| Safety contract | [Static forbidden-call and forbidden-import gate](tests/test_all_layers_safety_static.py) |
+| CI | [Python 3.10–3.14 test matrix plus safety, package, ATT&CK drift, and assumption jobs](.github/workflows/ci.yml) |
+| Release gates | [Required checks for each release](docs/assurance/release_gates.json), run by [this script](scripts/check_release_gates.py) |
+| Layer guard | [Prohibited actions are blocked and reported](tests/test_preventive_enforcement.py). Not a sandbox |
+| Static safety check | [Static forbidden-call and forbidden-import gate](tests/test_all_layers_safety_static.py) |
 | Simulation corpus | [Canonical layer implementations](core/layers) and [committed demonstration telemetry](artifacts/demo/shenron_demo_run.jsonl) |
 | Sigma evaluation | [Rule-count and verdict regression gate](tests/test_sigma_integration.py) |
 | LLM scenario | [Scenario regression suite](tests/test_llm_manipulation.py) and [Sigma rule](sigma/rules/llm/shenron_llm_manipulation.yml) |

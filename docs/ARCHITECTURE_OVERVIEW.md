@@ -81,7 +81,7 @@ reports/<run_id>_<campaign>.md
 SHENRON_REPORT_DIR. No component uses hardcoded paths.
 
 **core/engine/layer_loader.py** — Discovers canonical simulation layers. Filters
-mutation variant suffixes. Loads layers via exec() into isolated namespaces.
+mutation variant suffixes. Loads layers via exec() into separate namespaces.
 
 **core/engine/payload_registry.py** — Holds the registered main() for the currently
 loaded layer. Provides run(name) which calls main() and logs execution.
@@ -95,8 +95,9 @@ dict. Every campaign produces a cycle with run_id, phase results, MITRE aggregat
 phases in order, writes timeline records, returns BananaTreeCycle.
 
 **core/layers/ (61 files)** — Each layer has a @register_payload-decorated main().
-Generates synthetic JSONL, writes to simulation_artifacts.jsonl. Every artifact
-carries the safety contract. No layer performs real I/O beyond writing to the log.
+Generates synthetic JSONL, writes to simulation_artifacts.jsonl. Most
+records state only part of the safety contract. A runtime guard blocks real actions other
+than writing to the log; see [SAFETY_MODEL.md](SAFETY_MODEL.md).
 
 **core/reports/evidence.py** — Reads both log files. Groups artifacts by layer.
 Reconstructs campaign runs from timeline records.
@@ -128,12 +129,13 @@ network monitor. Not socket calls. A layer that represents persistence installat
 describes what cron modification looks like as a log event sequence. It does not
 write to cron.
 
-The artifact format enforces the boundary. Every artifact must carry
-simulation_only: true and executable: false. Absence of simulation_only is treated
-as a violation. Any violation produces VERDICT: UNSAFE.
+The runtime guard enforces the boundary for SHENRON's own layers: it blocks processes,
+network use and outside file changes. It is not a sandbox. Records state their safety
+fields, and `core/safety/contract.py` decides the verdict: PASS, INCOMPLETE, UNVERIFIED
+or FAIL.
 
-The layer loader enforces isolation. Layers are exec'd into isolated namespaces.
-They cannot import from each other. They have no access to the runner's context.
+Layers are exec'd into separate namespaces, which prevents accidental name clashes. That
+is not isolation: a layer shares the process and can import any module.
 
 The test suite enforces correctness. 117 tests verify that safety violations are
 caught, unknown layers are rejected, phase mappings are correct, report sections

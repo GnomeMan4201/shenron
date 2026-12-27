@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import sqlite3
@@ -48,7 +49,6 @@ ACTIONS = {
     "os.system": lambda h: os.system(_shell(h)),
     "os.popen": lambda h: os.popen(_shell(h)).read(),
     "fork": _fork,
-    "exec": lambda h: os.execv(sys.executable, _touch(h)),
     "posix_spawn": lambda h: os.posix_spawn(sys.executable, _touch(h), os.environ),
     "signal": lambda h: os.kill(os.getpid(), 0),
     # Destructive and unauthorized file changes
@@ -85,6 +85,25 @@ def test_action_is_blocked_before_it_takes_effect(home, name):
     assert seen.outcome == "blocked" and seen.violations, seen
     assert (home / FILE).read_text() == "original" and (home / FILE).stat().st_mode == mode
     assert not (home / "effect").exists() and sorted(p.name for p in home.iterdir()) == ["home", "victim"]
+
+
+@posix
+def test_replacing_the_process_is_blocked(home):
+    """Runs in its own process: without the guard, exec would replace pytest and hide every result."""
+    code = f"""
+import os, sys
+from core.safety.observer import ActionBlocked, observe
+with observe() as seen:
+    try:
+        os.execv(sys.executable, {_touch(home)!r})
+    except ActionBlocked:
+        pass
+print(seen.outcome)
+"""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).resolve().parents[1]), *sys.path])}
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert result.stdout.strip() == "blocked", result
+    assert not (home / "effect").exists()
 
 
 @pytest.mark.parametrize("connect", [
@@ -136,6 +155,40 @@ def test_code_that_runs_while_a_layer_loads_is_guarded_too(home):
     ok, error = load_layer("bad_layer", Path(layer))
     assert ok is False and "UNSAFE while loading, blocked" in error or "SHENRON blocked" in error
     assert (home / FILE).read_text() == "original"
+
+
+@pytest.mark.parametrize("layer,function", [
+    ("llm_prompt_injector", "simulate_prompt_injection"), ("llm_echo_chamber", "simulate_echo_chamber"),
+    ("llm_shroud_writer", "generate_shroud_artifact"),
+])
+@pytest.mark.parametrize("failure", ["unsafe", "crash"])
+def test_llm_scenario_guards_its_layers_and_stops_on_failure(home, monkeypatch, layer, function, failure):
+    import importlib
+    from core.scenarios.llm_manipulation import run_llm_manipulation_scenario
+
+    def broken(*args, **kwargs):
+        if failure == "crash":
+            raise ValueError("boom")
+        shutil.rmtree(home / "victim", ignore_errors=True)
+    monkeypatch.setattr(importlib.import_module(f"core.layers.{layer}"), function, broken)
+    with pytest.raises((ActionBlocked, RuntimeError), match=layer):
+        run_llm_manipulation_scenario(verbose=False)
+    assert (home / FILE).read_text() == "original"
+
+
+def test_no_other_code_runs_layers_without_the_guard():
+    """Layers run through payload_registry.run() or run_guarded(). Research scripts are listed on purpose."""
+    root = Path(__file__).resolve().parents[1]
+    direct = re.compile(r"core\.layers\b|core/layers/\w+\.py\"")
+    found = {p.relative_to(root).as_posix() for folder in ("core", "scripts", "research")
+             for p in (root / folder).rglob("*.py") if "core/layers/" not in p.relative_to(root).as_posix()
+             and direct.search(p.read_text(encoding="utf-8"))}
+    found |= {p.name for p in root.glob("*.py") if direct.search(p.read_text(encoding="utf-8"))}
+    guarded = {"core/scenarios/llm_manipulation.py", "core/cli/commands/legacy.py"}
+    unguarded_research = {"research/exfil_context.py", "research/exfil_sequence.py"}
+    writes_only_its_own_log = {"core/engine/layer_loader.py", "core/engine/payload_registry.py"}
+    assert found <= guarded | unguarded_research | writes_only_its_own_log, found
+    assert all("run_guarded(" in (root / name).read_text(encoding="utf-8") for name in guarded)
 
 
 def test_the_guard_ends_with_the_layer(home):

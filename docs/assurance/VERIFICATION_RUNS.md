@@ -4,7 +4,7 @@ Runs from the December 2026 audit, including the failed ones. GitHub keeps logs 
 
 ## Merges
 
-CI tests a pull request's own commit, not the merge. For #102 to #109, the merged tree was also compared with the tested commit and was identical each time.
+CI tests a pull request's own commit, not the merge. For #102 to #111, the merged tree was also compared with the tested commit and was identical each time.
 
 | PR | Tested commit | Merge commit |
 |---|---|---|
@@ -16,6 +16,8 @@ CI tests a pull request's own commit, not the merge. For #102 to #109, the merge
 | #107 | `3d372b9` | `5a9e54e` |
 | #108 | `bc356f5` | `7ea0d0c` |
 | #109 | `011fc2f` | `070a3ba` |
+| #110 | `7158c78` | `956a2f2` |
+| #111 | `9ed395f` | `36a2dce` |
 
 ## Failed CI runs
 
@@ -39,7 +41,7 @@ The ATT&CK drift job for `ac5e757` also failed once, because the ATT&CK data cou
 
 ## RPM builds
 
-Built with networking off, then installed in a clean container and checked as a normal user with `packaging/check-installed.sh`. These are the maintainer's own builds. They are not Packit results and not Fedora acceptance.
+Built with networking off, then installed in a clean container and checked as a normal user with `packaging/check-installed.sh`. These are local builds, run with AI assistance for the maintainer. They are not independent, not Packit results, and not Fedora acceptance.
 
 | Commit | Fedora 45 | CentOS Stream 10 | Installed checks |
 |---|---|---|---|

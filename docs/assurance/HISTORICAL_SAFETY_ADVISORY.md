@@ -30,7 +30,7 @@ Every regular layer from every affected tag was run in a throwaway container wit
 
 **Network:** no layer contacted another computer. The `ping` goes to the local machine.
 
-v0.4.4 is the first tag in which every layer was verified clean. It has other evidence defects, so use v0.4.5 once it is published.
+v0.4.4 is the first tag in which every layer was verified clean. Loading it still creates empty folders in `~/.shenron`, and it has other evidence defects, so use v0.4.5 once it is published.
 
 ## Impact and recovery
 
@@ -79,8 +79,8 @@ The tests planted the folders and Android-style programs that some layers look f
 ## Evidence
 
 - [`historical_probe/results.json`](historical_probe/results.json): which layers acted, per tag and method
-- [`historical_probe/run.sh`](historical_probe/run.sh) and [`probe.py`](historical_probe/probe.py): repeat the tests in containers
-- [`reproduce_zero_evidence.sh`](reproduce_zero_evidence.sh): the validator result
+- [`historical_probe/run.sh`](historical_probe/run.sh) and [`probe.py`](historical_probe/probe.py): repeat the tests. **These run the unsafe layers**, only inside throwaway containers without a network. `probe.py` refuses to run anywhere else
+- [`reproduce_zero_evidence.sh`](reproduce_zero_evidence.sh): the validator result. This runs no simulation layer
 - [`HISTORICAL_IMPACT.md`](HISTORICAL_IMPACT.md): effect on published results
 
 ## What changed

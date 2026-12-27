@@ -77,4 +77,4 @@ python3 scripts/check_release_gates.py      # every gate passes in this release
 
 ## RPM packages
 
-The maintainer built and installed RPMs on Fedora 45 and CentOS Stream 10. Results and hashes are in [the verification record](assurance/VERIFICATION_RUNS.md). These are local results. They are not hosted Packit builds, and **SHENRON has not been submitted to or accepted by Fedora**.
+RPMs were built and installed locally in Fedora 45 and CentOS Stream 10 containers. Results and hashes are in [the verification record](assurance/VERIFICATION_RUNS.md). These are local results. They are not hosted Packit builds, and **SHENRON has not been submitted to or accepted by Fedora**.

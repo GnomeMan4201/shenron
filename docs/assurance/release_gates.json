@@ -61,7 +61,10 @@
         "tests/test_preventive_enforcement.py::test_nothing_reaches_the_network",
         "tests/test_preventive_enforcement.py::test_a_layer_cannot_hide_an_attempt_by_catching_the_error",
         "tests/test_preventive_enforcement.py::test_code_that_runs_while_a_layer_loads_is_guarded_too",
-        "tests/test_preventive_enforcement.py::test_historical_unsafe_behavior_is_blocked"
+        "tests/test_preventive_enforcement.py::test_historical_unsafe_behavior_is_blocked",
+        "tests/test_preventive_enforcement.py::test_llm_scenario_guards_its_layers_and_stops_on_failure",
+        "tests/test_preventive_enforcement.py::test_no_other_code_runs_layers_without_the_guard",
+        "tests/test_preventive_enforcement.py::test_replacing_the_process_is_blocked"
       ]
     },
     "public-claims": {

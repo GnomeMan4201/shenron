@@ -63,7 +63,18 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 | Outside writes | Loading SHENRON created empty folders in `~/.shenron`, ignoring `SHENRON_HOME` | `test_release_gates.py` |
 | Exit codes | `--validate` exited 0 with a FAIL verdict. `quickstart` and `campaign --stress-test` exited 0 when they had not run | `test_release_gates.py`, `scripts/check_installed_wheel.sh` |
 
+## Confirmed, found while preparing the release candidate
+
+| Area | Defect | Regression test |
+|---|---|---|
+| Guard coverage | The LLM manipulation scenario and `--stats` ran layers without the guard. The scenario is reachable only from Python code | `test_preventive_enforcement.py` |
+| Failure propagation | The same scenario hid layer failures and returned a shorter result | `test_preventive_enforcement.py` |
+| Fabricated evidence | The same scenario set `simulation_only` on a layer's record itself. The layer already states it, so no result changed | removed |
+| Public statements | `SAFETY_MODEL.md` cited a v0.4.0 audit that missed three unsafe layers, and `ARCHITECTURE_OVERVIEW.md` described namespaces as isolation | corrected |
+
 ## Known limitations
+
+- `--stats` reports 4,278 layer variants, a count stored in the manifest. Those files were removed in May 2026.
 
 - `--validate` accepts a partial match when half of the words agree. It measures naming, not detection.
 - Four safety fields cannot be observed: `simulation_only`, `executable`, `payload_present` and `portable_adversarial_procedure`. They stay declared only, so campaign evidence reads as INCOMPLETE.
@@ -82,6 +93,10 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 **Cleared:** strict and tolerant matching gave the same results across 14 campaigns. The drift check fails, as it should, when it has no data.
 
 ## Errors made during this audit
+
+- `docs/SAFETY_MODEL.md` said that the guard covered every layer. It did not cover the two routes above. A search of every way to run a layer, done only for the release candidate, found them.
+- With enforcement switched off, the `exec` test really replaced the pytest process. Every gate then failed for lack of results, which hid which gate had caught the change. That test now runs in its own process.
+- The first `probe.py` could have run unsafe layers in a reader's own home folder if started by hand. It now refuses to run outside its container.
 
 - The withdrawal warning first covered v0.1.0 only, then stopped at v0.4.1. v0.4.2 also has an affected layer and the broken validator. The maintainer's review caught this.
 - The runtime observer was described as proof that layers wrote only to the logs. It watched layers run, but not SHENRON's own loading, which created folders in `~/.shenron`. A locked-down container exposed it, and a release gate now compares the file system itself.

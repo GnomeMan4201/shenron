@@ -131,8 +131,9 @@ def cmd_stats(args):
                      "core/layers/polymorph_chain_stats.py")
     )
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    mod.main()
+    from core.safety.observer import run_guarded
+    run_guarded("polymorph_chain_stats", spec.loader.exec_module, mod)
+    run_guarded("polymorph_chain_stats", mod.main)
 
 
 def main():

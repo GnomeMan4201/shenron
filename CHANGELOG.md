@@ -27,6 +27,7 @@ All notable changes to SHENRON are documented here.
 - Validation could count the manifest as evidence
 - Runs could use, or lose, each other's evidence
 - Six layers were missing because of a `.gitignore` rule, and three more discarded their telemetry
+- The LLM manipulation scenario hid layer failures. It and `--stats` now run layers under the guard
 - The dashboard, HTML reports, JSON output and legacy Sigma commands could show wrong results
 - Out-of-scope (absence) checks no longer pass when a prohibited technique is written as a whitespace-padded ID, a sub-technique of a prohibited parent, or in the demo corpus's `mitre_technique` field; duplicate JSON keys, wrong-case evidence field names and malformed technique IDs are now input errors instead of being ignored
 - Graph evidence passed as `.json` is qualified the same way as JSONL evidence, and evidence field names written with invisible, compatibility-form or repeated separator characters are rejected instead of ignored

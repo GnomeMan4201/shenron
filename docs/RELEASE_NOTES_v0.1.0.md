@@ -1,3 +1,5 @@
+> **Withdrawn, December 2026. Do not use this version.** The statements below about safety and validation are wrong. See the [safety advisory](assurance/HISTORICAL_SAFETY_ADVISORY.md). The original text is unchanged.
+
 # SHENRON v0.1.0 Release Notes
 
 **Release date:** 2026-05-16
