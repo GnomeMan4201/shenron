@@ -4,7 +4,7 @@
     "unsupported",
     "not reproducible",
     "not reproduced",
-    "incorrect for v0.1.0 to v0.4.1"
+    "incorrect for v0.1.0 to v0.4.2"
   ],
   "articles": [
     {
@@ -60,9 +60,10 @@
         },
         {
           "claim": "SHENRON contains no real network connections, subprocesses, shell execution or outside file writes",
-          "status": "incorrect for v0.1.0 to v0.4.1",
+          "status": "incorrect for v0.1.0 to v0.4.2",
           "evidence": [
-            "docs/assurance/HISTORICAL_IMPACT.md"
+            "docs/assurance/HISTORICAL_SAFETY_ADVISORY.md",
+            "docs/assurance/historical_probe/results.json"
           ]
         }
       ]

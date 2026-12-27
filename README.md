@@ -8,7 +8,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Status: Beta](https://img.shields.io/badge/Status-Beta-orange.svg)](pyproject.toml)
 
-SHENRON is a safe synthetic telemetry and detection engineering research tool.
+> [!WARNING]
+> **Do not use tags v0.1.0 to v0.4.2.** Some of their layers performed real actions, including deleting folders, and their validation could pass without evidence. See the [safety advisory](docs/assurance/HISTORICAL_SAFETY_ADVISORY.md).
+
+SHENRON is a synthetic telemetry and detection engineering research tool.
 
 **What it measures.** SHENRON evaluates whether detection rules recognize specified observable patterns in synthetic evidence, how those detections change under controlled mutations, and which benign controls produce the same detections.
 
@@ -20,7 +23,7 @@ SHENRON is a safe synthetic telemetry and detection engineering research tool.
 
 **Observable adversarial behavior, not portable adversarial procedure.**
 
-SHENRON generates structured synthetic JSONL telemetry representing adversarial behavior across its [canonical simulation layers](core/layers). Its canonical simulation layers are intended to avoid payloads, exploit code, live network calls, subprocess execution, and operational malware logic. The CLI and tooling are separate: the CLI may invoke helper subprocesses, and the MITRE ATT&CK drift check makes an HTTPS request. Synthetic telemetry does not establish real-world detector effectiveness. Layers write safety flags (for example `simulation_only`) into each record; those flags describe the simulated event and are not an audit of what the tool did at runtime. The [static safety gate](tests/test_all_layers_safety_static.py) checks the layer code itself.
+SHENRON generates structured synthetic JSONL telemetry representing adversarial behavior across its [canonical simulation layers](core/layers). Its canonical simulation layers are intended to avoid payloads, exploit code, live network calls, subprocess execution, and operational malware logic. The CLI and tooling are separate: the CLI may invoke helper subprocesses, and the MITRE ATT&CK drift check makes an HTTPS request. Synthetic telemetry does not establish real-world detector effectiveness. Layers write safety flags (for example `simulation_only`) into each record; those flags describe the simulated event and are not an audit of what the tool did at runtime. Layers also run under a guard that blocks processes, network use and outside file changes; it is [not a sandbox](docs/SAFETY_MODEL.md). The [static safety gate](tests/test_all_layers_safety_static.py) checks the layer code itself.
 
 ---
 

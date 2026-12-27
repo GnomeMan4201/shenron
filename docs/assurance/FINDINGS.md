@@ -60,13 +60,14 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 | Fabricated evidence | The campaign builder filled in safety declarations that layers had not made, and wrote a stand-in record for a layer that emitted nothing | `test_fail_closed_safety.py` |
 | Safety contract | Missing, legacy and invalid declarations all read as FAIL, or as different things in different outputs | `test_fail_closed_safety.py` |
 | Lost evidence | Three layers built their events and discarded them, yet counted as executed: `obfuscated_skinwalker_dropper`, `signature_mutation_sim`, `thread_injection_sim` | `test_layer_inventory.py` |
+| Outside writes | Loading SHENRON created empty folders in `~/.shenron`, ignoring `SHENRON_HOME` | `test_release_gates.py` |
 | Exit codes | `--validate` exited 0 with a FAIL verdict. `quickstart` and `campaign --stress-test` exited 0 when they had not run | `test_release_gates.py`, `scripts/check_installed_wheel.sh` |
 
 ## Known limitations
 
 - `--validate` accepts a partial match when half of the words agree. It measures naming, not detection.
 - Four safety fields cannot be observed: `simulation_only`, `executable`, `payload_present` and `portable_adversarial_procedure`. They stay declared only, so campaign evidence reads as INCOMPLETE.
-- The runtime observer does not see native code called through `ctypes` or extension modules, and it does not block anything.
+- The runtime guard is not a sandbox. Code in the same process can switch it off, and native code that is already loaded can act without being seen.
 - `dependency_confusion_sim` gives all its records the same `artifact_id`. That layer and `llm_shroud_writer` write no session ID.
 - On Windows, simultaneous runs that share a log are not separated.
 - The Python wheel does not include the manifest, taxonomy or demo evidence. Commands that need them report an error or a failing score.
@@ -81,6 +82,13 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 **Cleared:** strict and tolerant matching gave the same results across 14 campaigns. The drift check fails, as it should, when it has no data.
 
 ## Errors made during this audit
+
+- The withdrawal warning first covered v0.1.0 only, then stopped at v0.4.1. v0.4.2 also has an affected layer and the broken validator. The maintainer's review caught this.
+- The runtime observer was described as proof that layers wrote only to the logs. It watched layers run, but not SHENRON's own loading, which created folders in `~/.shenron`. A locked-down container exposed it, and a release gate now compares the file system itself.
+- The first version of the guard missed threads on Python 3.10, which raises no event for them. The suite caught it on 3.10 after it passed on 3.13.
+- One full test run was invalid, because the working copy was switched to another branch while it ran. Test runs now use their own copy.
+- `58c5802` was pushed with a failing test, because a command did not stop when the test failed. The next commit fixed it.
+- The first test of old layers returned no results for v0.1.0 to v0.3.3. That was almost read as "no effects". The cause was a fixed path in those versions, which changes who was affected.
 
 - #92's description said that a campaign layer which emits nothing causes an error. It did not; the stand-in record remained until v0.4.5.
 - The first scan of old tags covered v0.1.0 only and looked only for process, shell and network calls. It missed seven more tags, and layers that deleted or wrote real files.
