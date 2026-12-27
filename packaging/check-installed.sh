@@ -52,6 +52,26 @@ check "HTML report escapes evidence" sh -c "ls reports/*.html && ! grep -l '<scr
 check "campaign evidence passes --verify-safety" shenron --verify-safety campaign.jsonl
 check "run all" shenron run all
 check "doctor" shenron doctor
+valid_json() { "$@" 2>/dev/null | python3 -c 'import json, sys; json.load(sys.stdin)'; }
+check "validate prints valid JSON" valid_json shenron validate --rules /usr/share/shenron/sigma/rules/c2 --no-mutations --format json
+check "doctor prints valid JSON" valid_json shenron doctor --json
+check "all 61 layers ran" prints '"total": 61' shenron doctor --json
+runs_do_not_mix() {
+    export SHENRON_HOME="$work/shared"
+    shenron --scenario apt_kill_chain >one 2>&1 & first=$!
+    shenron --scenario apt_kill_chain >two 2>&1 || return 1
+    wait "$first" || return 1
+    python3 - "$SHENRON_HOME/logs" <<'PY'
+import json, os, sys
+logs = sys.argv[1]
+spans = sorted((r["artifact_evidence"]["start"], r["artifact_evidence"]["end"])
+               for r in map(json.loads, open(logs + "/scenario_timelines.jsonl")) if "artifact_evidence" in r)
+size = os.path.getsize(logs + "/simulation_artifacts.jsonl")
+assert len(spans) == 2 and spans[0][0] == 0 and spans[0][1] == spans[1][0] and spans[1][1] == size, (spans, size)
+PY
+}
+( runs_do_not_mix ) >"$work/log" 2>&1 && echo "ok    simultaneous runs keep separate evidence" || {
+    echo "FAIL  simultaneous runs keep separate evidence"; tail -5 "$work/log"; failed=1; }
 
 check "legacy Sigma command uses pySigma" prints "'TRIGGERED': 3," shenron --validate-sigma-dir /usr/share/shenron/sigma/rules --events "$demo"
 check "modern Sigma command agrees" prints "'TRIGGERED': 3," shenron sigma validate-dir /usr/share/shenron/sigma/rules --events "$demo" --match-mode strict
@@ -64,6 +84,8 @@ check "missing evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/s
 echo '{broken' >corrupt.jsonl
 check "corrupt evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/shenron/sigma/rules --events corrupt.jsonl
 check "unknown scenario exits 3" exits 3 shenron validate --rules /usr/share/shenron/sigma/rules --scenario no-such-scenario
+mkdir badconfig; echo 'brittleness: [broken' >badconfig/shenron.config.yml
+check "broken configuration exits 3" exits 3 sh -c 'cd badconfig && shenron campaign --scenario apt29-style --stress-test'
 check "doctor without evidence exits 1" exits 1 env SHENRON_HOME="$work/empty" shenron doctor
 check "bundled demo fails the audit" fails_with "Safety: FAIL (10 violations)" shenron audit bundle --events "$demo" --out demo-audit
 check "--demo needs a checkout" fails_with "generate_demo_artifacts.py" shenron --demo --out-dir demo-out

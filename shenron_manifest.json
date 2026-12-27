@@ -2285,10 +2285,72 @@
       ],
       "simulation": true,
       "telemetry_layer": true
+    },
+    {
+      "name": "llm_prompt_injector",
+      "category": "llm",
+      "file": "llm_prompt_injector.py",
+      "description": "LLM prompt injection telemetry",
+      "variant_count": 0,
+      "mitre": {
+        "techniques": [
+          "T1059.007",
+          "T1190",
+          "T1590",
+          "T1565.001",
+          "T1048",
+          "T1036"
+        ],
+        "tactic": "execution"
+      },
+      "detection": {
+        "log_sources": [
+          "application",
+          "api"
+        ],
+        "expected_events": [],
+        "alert_signatures": []
+      },
+      "simulation": {
+        "fidelity": "medium",
+        "emits": [],
+        "safe": true
+      },
+      "telemetry_layer": true
+    },
+    {
+      "name": "windows_event_log_sim",
+      "category": "execution",
+      "file": "windows_event_log_sim.py",
+      "description": "Windows Security and System event log telemetry",
+      "variant_count": 0,
+      "mitre": {
+        "techniques": [
+          "T1059.001",
+          "T1053.005",
+          "T1543.003",
+          "T1110.001",
+          "T1070.001"
+        ],
+        "tactic": "execution"
+      },
+      "detection": {
+        "log_sources": [
+          "windows_event_log"
+        ],
+        "expected_events": [],
+        "alert_signatures": []
+      },
+      "simulation": {
+        "fidelity": "medium",
+        "emits": [],
+        "safe": true
+      },
+      "telemetry_layer": true
     }
   ],
   "summary": {
-    "total_canonical": 59,
+    "total_canonical": 61,
     "total_variants": 4278,
     "by_category": {
       "c2": 8,
@@ -2296,10 +2358,10 @@
       "defense-impairment": 1,
       "entropy": 8,
       "evasion": 7,
-      "execution": 1,
+      "execution": 2,
       "identity": 5,
       "lateral-movement": 1,
-      "llm": 4,
+      "llm": 5,
       "meta": 5,
       "payload": 10,
       "persistence": 7,

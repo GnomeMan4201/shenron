@@ -19,6 +19,10 @@ To reproduce: `docs/assurance/reproduce_zero_evidence.sh`. Running it with `c3c1
 
 This does not show the detections would have failed. It shows the published figure was not a measurement of them.
 
+Counting only what the telemetry contained, the same scenario gives 1 full match, 6 or 7 partial matches and 17 or 18 misses out of 25, or 16% to 18%, FAIL. Four runs at `61e4f6c` and six on current `main` agree. In the published result, 24 of the 25 matches came from the manifest.
+
+`--validate` compares expected signal names with telemetry fields. It never runs a detection rule, so no result from it shows that a detection fired.
+
 ## Published results needing a correction
 
 | Publication | Claim | Status |
@@ -26,10 +30,24 @@ This does not show the detections would have failed. It shows the published figu
 | [Running a Full Multi-Stage Intrusion Simulation. Every Detection Fired.](https://dev.to/gnomeman4201/running-a-full-multi-stage-intrusion-simulation-every-detection-fired-3lk9) (`docs/devto_apt_kill_chain.md`) | 25/25, 100.0%, PASS; the headline | **Not supported** |
 | Same article | 339 events | **Unverified.** A clean run at that commit wrote 43 |
 | [Observable Adversarial Behavior, Not Portable Adversarial Procedure](https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6) (`docs/devto_launch_article.md`) | 31/31, 100.0%, PASS; v0.1.0 "PASS verdict" | **Not supported** |
+| Same article | SHENRON contains no real network connections, subprocesses or shell execution | **Incorrect for the v0.1.0 tag.** See below |
 | SHENRON v0.3.3 article (`docs/articles/devto_v033_release.md`) | 45.0%, FAIL | Not affected: a different engine. Not independently reproduced |
+| Same article, footer | v0.3.3 "PASS verdict" | **Not supported.** v0.3.3 (`55e80c7`) has the same circular scorer |
 | `docs/report/index.html` | Durability results | Already verified in `docs/report/VERIFICATION.md` |
 
-The 31/31 run was not itself reproduced, because v0.1.0 could not run scenarios from a clean checkout. The same circular scorer is in that version: all 44 layers with expectations scored 100% with no evidence.
+The 31/31 result reproduces with no evidence: `docs/assurance/reproduce_launch_score.sh`.
+
+### Real calls in v0.1.0
+
+The v0.1.0 tag (`24d4a79`, 2026-05-16) contains 4,418 Python files under `core/layers`. Static analysis finds 1,670 with calls to real process, shell or network functions such as `subprocess.Popen`, `os.system` and `socket.socket`:
+
+| Files | With real calls |
+|---|---|
+| Generated layer variants | 1,662 |
+| `core/layers/backups/` | 7 |
+| The 50 regular layers | 1: `phantom_thread_fabricator.py` ran `ping -c 1 127.0.0.1` through a shell |
+
+Another 533 variants could not be parsed and were not checked. Which of these files could run in normal use was not established. `9ca57e5` removed them from the repository on 2026-05-18, but the tag still contains them. No such calls were found in the layers at `61e4f6c` or on `main`.
 
 For comparison, v0.4.4 on a clean log:
 
@@ -48,7 +66,7 @@ SHA-256 values are the first 12 characters.
 | Artifact | SHA-256 | Result |
 |---|---|---|
 | `artifacts/adaptation_demo_report.json` | `bab1450e5377` | **Rerun.** Reports 68 rules, 41 firing; now 69 and 44. Cause not established |
-| `artifacts/mitre_gap_report_20260616.json` | `e9ee29e072ba` | **Recheck.** T1005, T1090 and T1119 are now covered only by unwritten layers |
+| `artifacts/mitre_gap_report_20260616.json` | `e9ee29e072ba` | **Recheck.** T1005, T1090 and T1119 come only from the six layers missing between 2026-06-25 and their restoration, which includes when this report was committed |
 | `artifacts/llm_manipulation/scenario_run.jsonl` | `263cc98a4112` | **Contract FAIL.** 6 of 12 records lack required safety fields |
 | `artifacts/diff_apt29_seeds.json` | `de86c72847c6` | Reproduces exactly |
 | `artifacts/diff_demo_self.json` | `9bb807aac354` | Reproduces exactly |
@@ -71,6 +89,7 @@ Revalidate anything produced by these commands. All listed PRs merged on 2026-12
 |---|---|---|---|
 | `--validate` | 2026-05-16 | `c3c1124`, 2026-06-22 | Circular match |
 | `--validate`, `--report-v2`, `--compare` | 2026-05-16 | #90 | Mixed evidence from earlier runs |
+| Findings recorded by bananaTREE runs | 2026-05-16 | #103 | Copied from the scenario file, not detected |
 | HTML reports | 2026-05-17 or earlier | #91, then #96 | PASS was hard-coded. **Evidence was not escaped, so do not open old HTML reports built from untrusted evidence** |
 | `doctor` | 2026-06-02 | #93 | Pooled runs |
 | Operator dashboard and screenshots | 2026-06-06 | #97 | Matched text, not results |

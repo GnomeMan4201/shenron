@@ -22,7 +22,7 @@ cat > docs/devto_launch_article.md << 'ENDOFFILE'
 title: "I Built a Defensive Simulation Lab for Adversarial Telemetry — Without Shipping the Attack"
 published: false
 tags: security, blueteam, python, opensource
-description: "SHENRON is a 50-layer telemetry simulation platform that generates synthetic adversarial-shaped events for detector validation. No payloads. No network calls. Just the shape of the attack, not the attack itself."
+description: "SHENRON is a 61-layer telemetry simulation platform that generates synthetic adversarial-shaped events for detector validation. No payloads. No network calls. Just the shape of the attack, not the attack itself."
 ---
 
 # I Built a Defensive Simulation Lab for Adversarial Telemetry — Without Shipping the Attack
@@ -43,7 +43,7 @@ That is the problem I built SHENRON to solve.
 ## What it is
 
 SHENRON is a Python-based defensive adversarial telemetry simulation platform. It has
-50 simulation layers, each representing a different adversarial technique or behavior
+61 simulation layers, each representing a different adversarial technique or behavior
 class, organized through a four-phase campaign model called bananaTREE: OBSERVE,
 SIMULATE, EXECUTE, ADAPT.
 

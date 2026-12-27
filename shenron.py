@@ -28,13 +28,22 @@ def _drift_exit_code(report) -> int:
     return 0
 
 
+def _prints_a_document(argv) -> bool:
+    """True when stdout is a JSON or Markdown document that other tools may read."""
+    if argv[:1] == ["doctor"]:
+        return "--json" in argv
+    formats = [f"--format={value}" for value in ("json", "markdown")]
+    return argv[:1] == ["validate"] and any(f in "=".join(argv) for f in formats)
+
+
 def _dispatch():
     from core.cli import print_banner, build_parser
     if len(sys.argv) == 2 and sys.argv[1] in ("-V", "--version"):
         from core.version import get_version
         print(f"shenron {get_version()}")
         return
-    print_banner()
+    if not _prints_a_document(sys.argv[1:]):
+        print_banner()
     if "--check-mitre-drift" in sys.argv:
         from pathlib import Path as _Path
         offline = "--drift-offline" in sys.argv

@@ -113,19 +113,24 @@ def verify_jsonl(path) -> dict:
     forces a FAIL verdict instead of being skipped. Adds "invalid_lines", the
     1-based line numbers, to the verify_records() summary.
     """
-    records, invalid = [], []
     with open(path, encoding="utf-8", errors="replace") as f:
-        for number, line in enumerate(f, 1):
-            if not line.strip():
-                continue
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                record = None
-            if isinstance(record, dict):
-                records.append(record)
-            else:
-                invalid.append(number)
+        return verify_lines(f)
+
+
+def verify_lines(lines) -> dict:
+    """verify_jsonl() for lines already in memory."""
+    records, invalid = [], []
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            record = None
+        if isinstance(record, dict):
+            records.append(record)
+        else:
+            invalid.append(number)
     result = verify_records(records)
     result["invalid_lines"] = invalid
     if invalid:

@@ -5,8 +5,11 @@ names repeat between runs, and some layers write no timestamp or one without a
 timezone, so neither identifies a run. Runs instead record the byte range they
 appended and its hash.
 
-Limit: two runs writing to the same log at the same time are not separated.
+A lock makes runs that share a log take turns, so their ranges never overlap.
+
+Limit: Windows has no such lock here, so do not run two at once there.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -14,9 +17,15 @@ from pathlib import Path
 
 from core.config import artifact_log_path, get_log_dir
 
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+
 RECORDED = "recorded log range"
 NOT_RECORDED = "unavailable: this run predates evidence ranges; run it again"
 MISSING = "unavailable: the artifact log is missing or shorter than when this run ended"
+UNREADABLE = "unavailable: this run's evidence contains lines that cannot be read"
 CHANGED = "unavailable: this run's part of the artifact log has changed"
 
 
@@ -28,6 +37,35 @@ class RunEvidence:
     @property
     def available(self) -> bool:
         return self.basis == RECORDED
+
+
+_lock_depth = 0
+
+
+@contextmanager
+def exclusive_run():
+    """Hold the artifact log for one run. Nested use in the same process is allowed."""
+    global _lock_depth
+    if fcntl is None or _lock_depth:
+        _lock_depth += 1
+        try:
+            yield
+        finally:
+            _lock_depth -= 1
+        return
+    path = artifact_log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(path.name + ".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("  [WAIT]        another run is writing to this log; waiting for it to finish")
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        _lock_depth = 1
+        try:
+            yield
+        finally:
+            _lock_depth = 0
 
 
 def log_position() -> tuple:
@@ -42,23 +80,26 @@ def _read(path: Path, start: int, end: int) -> bytes:
         return f.read(end - start)
 
 
-def _parse(data: bytes) -> list:
-    records = []
+def _parse(data: bytes) -> tuple:
+    """Return the records and how many lines could not be read."""
+    records, unreadable = [], 0
     for line in data.decode("utf-8", errors="replace").splitlines():
         if line.strip():
             try:
                 record = json.loads(line)
             except json.JSONDecodeError:
-                continue
+                record = None
             if isinstance(record, dict):
                 records.append(record)
-    return records
+            else:
+                unreadable += 1
+    return records, unreadable
 
 
 def artifacts_since(position: tuple) -> list:
     """Return the records appended to the log since log_position()."""
     path, start = position
-    return _parse(_read(path, start, path.stat().st_size)) if path.exists() else []
+    return _parse(_read(path, start, path.stat().st_size))[0] if path.exists() else []
 
 
 def evidence_range(position: tuple) -> dict:
@@ -83,4 +124,15 @@ def load_run_evidence(run: dict) -> RunEvidence:
     data = _read(path, span["start"], span["end"])
     if hashlib.sha256(data).hexdigest() != span["sha256"]:
         return RunEvidence([], CHANGED)
-    return RunEvidence(_parse(data), RECORDED)
+    records, unreadable = _parse(data)
+    return RunEvidence([], UNREADABLE) if unreadable else RunEvidence(records, RECORDED)
+
+
+def run_evidence_bytes(run: dict) -> bytes:
+    """Return exactly what a run wrote, unreadable lines included. None if unavailable."""
+    span = run.get("artifact_evidence")
+    if load_run_evidence(run).basis not in (RECORDED, UNREADABLE):
+        return None
+    if span["end"] <= span["start"]:
+        return b""
+    return _read(get_log_dir() / span["log"], span["start"], span["end"])

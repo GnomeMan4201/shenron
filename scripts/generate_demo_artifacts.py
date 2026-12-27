@@ -31,6 +31,7 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
@@ -53,6 +54,8 @@ def _assert_safe():
 # ---------------------------------------------------------------------------
 # Synthetic event definitions
 # ---------------------------------------------------------------------------
+
+_LAYERS_DIR = Path(__file__).resolve().parents[1] / "core" / "layers"
 
 PHASES = ["OBSERVE", "SIMULATE", "EXECUTE", "ADAPT"]
 
@@ -161,6 +164,8 @@ def generate_events(run_id: str) -> list:
                 "timestamp":     _ts(offset_sec=seq * 47),
                 "phase":         phase,
                 "layer":         layer,
+                # Many demo names illustrate a signal and are not SHENRON layers.
+                "layer_implemented": (_LAYERS_DIR / f"{layer}.py").is_file(),
                 "event_type":    "synthetic_telemetry",
                 "signal":        signal,
                 "mitre_technique":  mitre_id,
@@ -219,6 +224,7 @@ def write_report(events: list, run_id: str, path: str):
         f"| Total events | {len(events)} |",
         f"| Phases | {len(by_phase)} |",
         f"| Unique layers | {len({e['layer'] for e in events})} |",
+        f"| Illustrative names, not SHENRON layers | {sum(not e['layer_implemented'] for e in events)} |",
         f"| MITRE techniques | {len(mitre_set)} |",
         f"| Unique signals | {len(signal_set)} |",
         f"| Safety violations | 0 |",

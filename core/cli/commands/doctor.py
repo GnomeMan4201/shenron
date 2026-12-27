@@ -200,39 +200,41 @@ def _handle_doctor(args) -> int:
     n_gap = len(gap_layers)
     mode  = "full sigma" if getattr(args, "full", False) else "key"
 
-    print()
-    print(f"  SHENRON Doctor — field emission coverage ({mode} fields)")
-    print(f"  Source  : {events_path}")
-    print(f"  Layers  : {total}  |  OK: {n_ok}  |  Gaps: {n_gap}")
-    print()
+    # With --json, stdout holds the JSON document alone.
+    say = (lambda *_: None) if getattr(args, "json", False) else print
+    say()
+    say(f"  SHENRON Doctor — field emission coverage ({mode} fields)")
+    say(f"  Source  : {events_path}")
+    say(f"  Layers  : {total}  |  OK: {n_ok}  |  Gaps: {n_gap}")
+    say()
 
     if gap_layers:
-        print(f"  {'LAYER':<45} {'EVENTS':>6}  MISSING FIELDS")
-        print(f"  {'-'*44} {'------':>6}  {'-'*30}")
+        say(f"  {'LAYER':<45} {'EVENTS':>6}  MISSING FIELDS")
+        say(f"  {'-'*44} {'------':>6}  {'-'*30}")
         for layer, missing, count in gap_layers:
-            print(f"  {layer:<45} {count:>6}  {', '.join(missing)}")
-        print()
+            say(f"  {layer:<45} {count:>6}  {', '.join(missing)}")
+        say()
 
     if ok_layers and (filter_layer or not gap_layers):
-        print(f"  {'LAYER':<45} {'EVENTS':>6}  STATUS")
-        print(f"  {'-'*44} {'------':>6}  {'-'*10}")
+        say(f"  {'LAYER':<45} {'EVENTS':>6}  STATUS")
+        say(f"  {'-'*44} {'------':>6}  {'-'*10}")
         for layer, count in ok_layers:
-            print(f"  {layer:<45} {count:>6}  OK")
-        print()
+            say(f"  {layer:<45} {count:>6}  OK")
+        say()
 
     # Summary verdict
     if unreadable:
         shown = ", ".join(map(str, unreadable[:5]))
-        print(f"  [FAIL] {len(unreadable)} unreadable line(s): {shown}")
+        say(f"  [FAIL] {len(unreadable)} unreadable line(s): {shown}")
     elif n_gap == 0:
-        print(f"  [PASS] All {total} layers emit all {mode} fields.")
+        say(f"  [PASS] All {total} layers emit all {mode} fields.")
     if n_gap:
         pct = round(n_ok / total * 100, 1)
-        print(f"  [GAPS] {n_gap}/{total} layers missing fields ({pct}% coverage).")
-        print()
-        print(f"  Fix: add 'behavior_class' and 'detection_opportunities' to each")
-        print(f"  layer's event records. See beacon_emitter_cloak.py for reference.")
-    print()
+        say(f"  [GAPS] {n_gap}/{total} layers missing fields ({pct}% coverage).")
+        say()
+        say(f"  Fix: add 'behavior_class' and 'detection_opportunities' to each")
+        say(f"  layer's event records. See beacon_emitter_cloak.py for reference.")
+    say()
 
     # JSON output for CI
     if getattr(args, "json", False):

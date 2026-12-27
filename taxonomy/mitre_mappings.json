@@ -470,6 +470,27 @@
         "T1574.006"
       ],
       "tactic": "persistence"
+    },
+    "llm_prompt_injector": {
+      "techniques": [
+        "T1059.007",
+        "T1190",
+        "T1590",
+        "T1565.001",
+        "T1048",
+        "T1036"
+      ],
+      "tactic": "execution"
+    },
+    "windows_event_log_sim": {
+      "techniques": [
+        "T1059.001",
+        "T1053.005",
+        "T1543.003",
+        "T1110.001",
+        "T1070.001"
+      ],
+      "tactic": "execution"
     }
   }
 }

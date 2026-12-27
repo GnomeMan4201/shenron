@@ -190,20 +190,14 @@ class CorrelationBrittlenessScorer:
 
     @staticmethod
     def _load_time_threshold(config_path: str = "shenron.config.yml") -> int:
-        import os
-        try:
-            import yaml
-            from core.resources import resource_path
-            config_path = resource_path(config_path)
-            if os.path.exists(config_path):
-                with open(config_path) as f:
-                    cfg = yaml.safe_load(f)
-                t = cfg.get("brittleness", {}).get("correlation_time_threshold_hours")
-                if t is not None:
-                    return int(t)
-        except Exception:
-            pass
-        return CorrelationBrittlenessScorer.TIME_THRESHOLD_HOURS
+        from core.settings import ConfigError, load_brittleness_settings
+        hours = load_brittleness_settings(config_path).get("correlation_time_threshold_hours")
+        if hours is None:
+            return CorrelationBrittlenessScorer.TIME_THRESHOLD_HOURS
+        if isinstance(hours, bool) or not isinstance(hours, int) or hours < 0:
+            raise ConfigError(f"Cannot use {config_path}: 'correlation_time_threshold_hours' "
+                              "must be a whole number, 0 or more")
+        return hours
 
     def __init__(self, artifact_brittleness: Optional[float] = 0.0,
                  config_path: str = "shenron.config.yml"):

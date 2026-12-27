@@ -145,21 +145,16 @@ class BrittlenessScorer:
 
     @staticmethod
     def load_weights_from_config(config_path: str = "shenron.config.yml") -> dict:
-        """Load adversary weight profile from config file. Falls back to defaults."""
-        import os
-        try:
-            import yaml
-            from core.resources import resource_path
-            config_path = resource_path(config_path)
-            if os.path.exists(config_path):
-                with open(config_path) as f:
-                    cfg = yaml.safe_load(f)
-                weights = cfg.get("brittleness", {}).get("weights", {})
-                if weights:
-                    return weights
-        except Exception:
-            pass
-        return {}
+        """Load the weight profile. Without a config file, the defaults apply."""
+        from core.settings import ConfigError, load_brittleness_settings
+        weights = load_brittleness_settings(config_path).get("weights") or {}
+        if not isinstance(weights, dict) or not all(
+                isinstance(w, (int, float)) and not isinstance(w, bool) and w >= 0 for w in weights.values()):
+            raise ConfigError(f"Cannot use {config_path}: 'weights' must map strategies to numbers, 0 or more")
+        unknown = sorted(set(weights) - set(BrittlenessScorer.ADVERSARY_WEIGHTS))
+        if unknown:
+            raise ConfigError(f"Cannot use {config_path}: unknown strategies in 'weights': {', '.join(map(str, unknown))}")
+        return weights
 
     def __init__(self, rules_dir: str, config_path: str = "shenron.config.yml"):
         self.rules_dir = rules_dir

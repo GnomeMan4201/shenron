@@ -269,7 +269,12 @@ def run(args):
         print(f"  [ERROR] No .yml rules found in: {args.rules}")
         sys.exit(1)
 
-    print(f"\n  [VALIDATE] Rules        : {len(rule_paths)}")
+    def status(line=""):
+        # JSON and Markdown go to stdout alone, so that other tools can read them.
+        if args.format == "table":
+            print(line)
+
+    status(f"\n  [VALIDATE] Rules        : {len(rule_paths)}")
 
     if args.artifact:
         artifact_path = args.artifact
@@ -289,10 +294,10 @@ def run(args):
         )
         scenario_name = "bundled demo"
 
-    print(f"  [VALIDATE] Scenario     : {scenario_name}")
-    print(f"  [VALIDATE] Artifact     : {artifact_path}")
-    print(f"  [VALIDATE] Brittleness  : {'on' if args.mutations else 'off'}")
-    print()
+    status(f"  [VALIDATE] Scenario     : {scenario_name}")
+    status(f"  [VALIDATE] Artifact     : {artifact_path}")
+    status(f"  [VALIDATE] Brittleness  : {'on' if args.mutations else 'off'}")
+    status()
 
     eval_results = _evaluate_rules(rule_paths, artifact_path)
 
@@ -302,7 +307,7 @@ def run(args):
             print(f"  [ERROR] {Path(rp).name}: {er.get('error', 'evaluation failed')}", file=sys.stderr)
         brit = 0.0
         if args.mutations and er["triggered"]:
-            print(f"  [SCORING] {Path(rp).name}...")
+            status(f"  [SCORING] {Path(rp).name}...")
             try:
                 brit = _score_brittleness(rp, artifact_path)
             except Exception as exc:
@@ -329,7 +334,7 @@ def run(args):
     if args.out:
         md = _format_markdown(final, args.threshold, scenario_name, artifact_path)
         Path(args.out).write_text(md, encoding="utf-8")
-        print(f"  [VALIDATE] Report       : {args.out}")
+        status(f"  [VALIDATE] Report       : {args.out}")
 
     brittle_count = sum(1 for r in final if r["triggered"] and r["brittleness"] >= args.threshold)
     no_cov_count  = sum(1 for r in final if not r["triggered"] and r["verdict"] != "ERROR")

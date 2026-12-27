@@ -51,7 +51,7 @@ def test_unreadable_lines_are_not_a_pass(tmp_path, raw):
     result = doctor(tmp_path, [rec("a", "1")], "--json", raw=raw)
     assert result.returncode == 1
     assert "[PASS]" not in result.stdout
-    assert json.loads(result.stdout[result.stdout.index("\n{"):])["pass"] is False
+    assert json.loads(result.stdout)["pass"] is False
 
 
 def test_no_evidence_is_not_a_pass(tmp_path):

@@ -36,24 +36,26 @@ Most findings share one of three causes:
 | Attribution | `validate --scenario` scored the demo under another scenario's name | #99 | `test_validate_scenario_evidence.py` |
 | Exit codes, bad input | Missing, malformed or empty evidence was often a success | #100 | `test_evidence_input_errors.py`, `test_sigma_cli_contract.py` |
 
+## Confirmed, fixed by #102 to #105
+
+| Area | Defect | PR | Regression test |
+|---|---|---|---|
+| Lost code | Six layers missing since 2026-06-25, excluded by a `.gitignore` rule | #102 | `test_layer_inventory.py` |
+| False success | bananaTREE findings were copied from the scenario file; a dry run reported them too | #103 | `test_run_evidence_integrity.py` |
+| Run isolation | Simultaneous runs sharing a log were not separated: two runs wrote 81 records, one was credited with 78 and the other with 0 | #103 | `test_run_evidence_integrity.py` |
+| Corrupt evidence | Unreadable lines in a run's own evidence were dropped silently | #103 | `test_run_evidence_integrity.py` |
+| Attribution | `artifact verify latest` checked the whole log | #103 | `test_run_evidence_integrity.py` |
+| Bad input | A malformed `shenron.config.yml` was replaced by defaults silently | #104 | `test_ignored_input.py` |
+| Bad input | Unparsable rules were left out of mutation testing silently | #104 | `test_ignored_input.py` |
+| Output | `validate --format json` and `doctor --json` mixed status lines into stdout | #104 | `test_ignored_input.py` |
+| Attribution | The demo generator used names that are not layers without saying so: 34 of 40 | #105 | `test_layer_inventory.py` |
+| Inventory | Two layers were missing from the manifest, and documents gave different counts | #105 | `test_layer_inventory.py` |
+
+With findings detected instead of copied, the four example scenarios show 6 of 55 expected signals in one full run. Before, they reported all 55. Expected names must match a telemetry field exactly, so part of this gap may be naming.
+
 ## Confirmed, not fixed
 
-The first seven have strict expected-failure tests in `tests/test_known_evidence_defects.py`. Fixing one makes its test fail until the marker is removed.
-
-| Defect | Measured |
-|---|---|
-| bananaTREE phase findings are copied from the scenario file | A dry run with no evidence reports 8 findings |
-| `validate --format json` mixes status lines into stdout | The output does not parse as JSON |
-| Simultaneous runs sharing a log are not separated | Two runs, 81 records: one was credited with 78, the other with 0 |
-| Corrupt lines inside a run's own evidence are dropped silently | One of two lines unreadable, still reported as the full recorded range |
-| A malformed `shenron.config.yml` is ignored silently | Default scoring weights used |
-| Unparsable Sigma rules are left out of mutation testing silently | Two rules on disk, one tested |
-| The taxonomy maps six layers that were never written | Listed in #94 |
-| `scripts/generate_demo_artifacts.py` emits events for unwritten layers | No test yet |
-| `artifact verify latest` checks the whole log, not the latest run | No test yet |
-| `llm_prompt_injector` and `windows_event_log_sim` are missing from the manifest | No test yet |
-| Documents give different layer counts | 55 implemented, 59 in the manifest, 50 in some documents |
-| Most raw layer logs lack the nested safety block | 82 of 1,030 records have it |
+**Most raw layer logs lack the nested safety block.** In two full runs, 82 of 1,030 records had it. These logs report as incomplete, which is accurate. Adding the block automatically would make them pass without anyone checking the claims, so this needs a design decision: each layer should state its own safety fields, or the contract should define what may be derived.
 
 ## Suspected
 
@@ -65,6 +67,8 @@ The first seven have strict expected-failure tests in `tests/test_known_evidence
 **Cleared:** strict and tolerant matching gave the same results across 14 campaigns. The drift check fails, as it should, when it has no data.
 
 ## Errors made during this audit
+
+- **#94 and the first version of these documents said six layers were never written. That was wrong.** They existed under older names. The rename in `8fac881` (2026-06-25) deleted the old files, and a `.gitignore` rule silently excluded the new ones, because it matched any six-letter word inside a name, such as `covert_tunnel_sim`. They were recovered from history, and the examples #94 had reduced were restored.
 
 - #89 selected a run's records by timestamp. Two layers write no usable timestamp, so records were missed. #90 replaced this with recorded byte ranges.
 - #91 let the HTML report say PASS without applying the full safety contract. #96 corrects it.
