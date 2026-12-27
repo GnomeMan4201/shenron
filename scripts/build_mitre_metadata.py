@@ -57,6 +57,8 @@ MITRE_MAP = {
     "mutation_history":              {"techniques": ["T1027", "T1036"],          "tactic": "defense-evasion"},
     "thread_injection_sim":     {"techniques": ["T1055.003", "T1036"],      "tactic": "defense-evasion"},
     "polymorph_chain_stats":         {"techniques": [],                           "tactic": "meta"},
+    "llm_prompt_injector":           {"techniques": ["T1059.007", "T1190", "T1590", "T1565.001", "T1048", "T1036"], "tactic": "execution"},
+    "windows_event_log_sim":         {"techniques": ["T1059.001", "T1053.005", "T1543.003", "T1110.001", "T1070.001"], "tactic": "execution"},
     "process_masquerade_sim":          {"techniques": ["T1036", "T1027"],          "tactic": "defense-evasion"},
 }
 

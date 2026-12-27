@@ -1,8 +1,11 @@
 """Layers that other files name must exist, and git must not ignore them."""
+from collections import Counter
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -21,6 +24,38 @@ NAMED = {
 @pytest.mark.parametrize("source", NAMED)
 def test_every_named_layer_exists(source):
     assert not sorted(NAMED[source] - set(discover_canonical()))
+
+
+def test_manifest_lists_every_layer():
+    assert not sorted(set(discover_canonical()) - NAMED["manifest"])
+
+
+def test_manifest_summary_matches_its_entries():
+    manifest = json.loads((ROOT / "shenron_manifest.json").read_text(encoding="utf-8"))
+    categories = Counter(entry["category"] for entry in manifest["layers"])
+    assert manifest["summary"]["total_canonical"] == len(manifest["layers"])
+    assert manifest["summary"]["by_category"] == dict(categories)
+
+
+@pytest.mark.parametrize("name", ["ARCHITECTURE.md", "ARCHITECTURE_OVERVIEW.md", "EXAMPLE_WORKFLOW.md", "LIMITATIONS.md"])
+def test_current_docs_state_the_real_layer_count(name):
+    text = (ROOT / "docs" / name).read_text(encoding="utf-8")
+    # Lines about a named release are history and keep their numbers.
+    lines = [line for line in text.splitlines() if not re.search(r"v\d+\.\d+\.\d+", line)]
+    counts = re.findall(r"\b(\d+)(?:-layer|(?: canonical)?(?: simulation)? layers)\b", "\n".join(lines), re.I)
+    assert counts and set(counts) == {str(len(discover_canonical()))}
+
+
+def test_demo_generator_marks_names_that_are_not_layers(tmp_path):
+    subprocess.run([sys.executable, str(ROOT / "scripts/generate_demo_artifacts.py"), "--out-dir", str(tmp_path)],
+                   check=True, capture_output=True, timeout=60)
+    records = [json.loads(line) for line in
+               (tmp_path / "shenron_demo_run.jsonl").read_text(encoding="utf-8").splitlines()]
+    canonical = discover_canonical()
+    assert records and all(r["layer_implemented"] is (r["layer"] in canonical) for r in records)
+    illustrative = sum(not r["layer_implemented"] for r in records)
+    report = (tmp_path / "shenron_demo_report.md").read_text(encoding="utf-8")
+    assert f"| Illustrative names, not SHENRON layers | {illustrative} |" in report
 
 
 def ignored(*names):

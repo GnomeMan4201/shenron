@@ -32,6 +32,7 @@ Counting only what the telemetry contained, the same scenario gives 1 full match
 | [Observable Adversarial Behavior, Not Portable Adversarial Procedure](https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6) (`docs/devto_launch_article.md`) | 31/31, 100.0%, PASS; v0.1.0 "PASS verdict" | **Not supported** |
 | Same article | SHENRON contains no real network connections, subprocesses or shell execution | **Incorrect for the v0.1.0 tag.** See below |
 | SHENRON v0.3.3 article (`docs/articles/devto_v033_release.md`) | 45.0%, FAIL | Not affected: a different engine. Not independently reproduced |
+| Same article, footer | v0.3.3 "PASS verdict" | **Not supported.** v0.3.3 (`55e80c7`) has the same circular scorer |
 | `docs/report/index.html` | Durability results | Already verified in `docs/report/VERIFICATION.md` |
 
 The 31/31 result reproduces with no evidence: `docs/assurance/reproduce_launch_score.sh`.
@@ -88,6 +89,7 @@ Revalidate anything produced by these commands. All listed PRs merged on 2026-12
 |---|---|---|---|
 | `--validate` | 2026-05-16 | `c3c1124`, 2026-06-22 | Circular match |
 | `--validate`, `--report-v2`, `--compare` | 2026-05-16 | #90 | Mixed evidence from earlier runs |
+| Findings recorded by bananaTREE runs | 2026-05-16 | #103 | Copied from the scenario file, not detected |
 | HTML reports | 2026-05-17 or earlier | #91, then #96 | PASS was hard-coded. **Evidence was not escaped, so do not open old HTML reports built from untrusted evidence** |
 | `doctor` | 2026-06-02 | #93 | Pooled runs |
 | Operator dashboard and screenshots | 2026-06-06 | #97 | Matched text, not results |

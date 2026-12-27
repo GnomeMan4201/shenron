@@ -33,7 +33,7 @@ manipulations, hardware-specific quirks, or timing-dependent behavior.
 
 ## Synthetic telemetry limits
 
-SHENRON's 50 simulation layers cover 23+ MITRE techniques across the demo artifact.
+SHENRON's 61 simulation layers map to MITRE techniques in `taxonomy/mitre_mappings.json`. The demo artifact is separate: most of its layer names are illustrative.
 Coverage is breadth-oriented, not depth-oriented. A single technique may have one
 simulation signal where a real adversary would have dozens of variants.
 
