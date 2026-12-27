@@ -148,7 +148,8 @@ def print_verification(result: dict, source: str = ""):
     print()
     for field in sorted(ALL_FIELDS):
         pf = result["per_field"][field]
-        status = "PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "FAIL"
+        status = ("NO RECORDS" if not result["total"] else
+                  "PASS" if pf["fail"] == 0 and pf["missing"] == 0 else "FAIL")
         print(f"  {field:<36} {status}")
     print()
     print(f"  [VERDICT]     {result['verdict']}")

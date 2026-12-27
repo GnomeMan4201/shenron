@@ -23,6 +23,16 @@ def reject_duplicate_keys(pairs):
     return record
 
 
+def load_evidence(path) -> list:
+    """Load every record, rejecting missing, malformed and empty evidence."""
+    if not Path(path).is_file():
+        raise ArtifactInputError(f"Evidence file not found: {path}")
+    records = load_jsonl_objects(path)
+    if not records:
+        raise ArtifactInputError(f"No events in {path}: nothing was evaluated")
+    return records
+
+
 def load_jsonl_objects(path, *, record_validator=None) -> list:
     source = Path(path)
     records = []

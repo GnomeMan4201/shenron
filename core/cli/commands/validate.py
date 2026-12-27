@@ -273,6 +273,11 @@ def run(args):
 
     if args.artifact:
         artifact_path = args.artifact
+        # Missing or malformed files become structured ERROR rows below. An empty
+        # file would otherwise look like rules that failed to detect anything.
+        if Path(artifact_path).is_file() and not Path(artifact_path).read_bytes().strip():
+            print(f"  [ERROR] No events in {artifact_path}: nothing was evaluated", file=sys.stderr)
+            sys.exit(3)
         scenario_name = "custom"
     elif args.scenario:
         artifact_path = _generate_scenario(args.scenario)

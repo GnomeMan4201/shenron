@@ -1,7 +1,5 @@
 # core/cli/commands/export.py
 import sys
-import json
-from pathlib import Path
 
 
 def register(subparsers):
@@ -38,12 +36,8 @@ def run(args):
 
 
 def _load_events(path):
-    events = []
-    for line in Path(path).read_text().splitlines():
-        line = line.strip()
-        if line:
-            events.append(json.loads(line))
-    return events
+    from core.ingest.jsonl import load_evidence
+    return load_evidence(path)
 
 
 def _run_ecs(args):
