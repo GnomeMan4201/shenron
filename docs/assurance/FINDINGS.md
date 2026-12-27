@@ -35,10 +35,11 @@ Most findings share one of three causes:
 | Output disagreement | Legacy Sigma commands silently used a different engine | #98 | `test_sigma_engine_consistency.py` |
 | Attribution | `validate --scenario` scored the demo under another scenario's name | #99 | `test_validate_scenario_evidence.py` |
 | Exit codes, bad input | Missing, malformed or empty evidence was often a success | #100 | `test_evidence_input_errors.py`, `test_sigma_cli_contract.py` |
+| Lost code | Six layers missing since 2026-06-25, excluded by a `.gitignore` rule | this change | `test_layer_inventory.py` |
 
 ## Confirmed, not fixed
 
-The first seven have strict expected-failure tests in `tests/test_known_evidence_defects.py`. Fixing one makes its test fail until the marker is removed.
+The first six have strict expected-failure tests in `tests/test_known_evidence_defects.py`. Fixing one makes its test fail until the marker is removed.
 
 | Defect | Measured |
 |---|---|
@@ -48,11 +49,10 @@ The first seven have strict expected-failure tests in `tests/test_known_evidence
 | Corrupt lines inside a run's own evidence are dropped silently | One of two lines unreadable, still reported as the full recorded range |
 | A malformed `shenron.config.yml` is ignored silently | Default scoring weights used |
 | Unparsable Sigma rules are left out of mutation testing silently | Two rules on disk, one tested |
-| The taxonomy maps six layers that were never written | Listed in #94 |
-| `scripts/generate_demo_artifacts.py` emits events for unwritten layers | No test yet |
+| `scripts/generate_demo_artifacts.py` emits events under names that are not layers | No test yet |
 | `artifact verify latest` checks the whole log, not the latest run | No test yet |
 | `llm_prompt_injector` and `windows_event_log_sim` are missing from the manifest | No test yet |
-| Documents give different layer counts | 55 implemented, 59 in the manifest, 50 in some documents |
+| Documents give different layer counts | 61 implemented, 59 in the manifest, 50 in some documents |
 | Most raw layer logs lack the nested safety block | 82 of 1,030 records have it |
 
 ## Suspected
@@ -65,6 +65,8 @@ The first seven have strict expected-failure tests in `tests/test_known_evidence
 **Cleared:** strict and tolerant matching gave the same results across 14 campaigns. The drift check fails, as it should, when it has no data.
 
 ## Errors made during this audit
+
+- **#94 and the first version of these documents said six layers were never written. That was wrong.** They existed under older names. The rename in `8fac881` (2026-06-25) deleted the old files, and a `.gitignore` rule silently excluded the new ones, because it matched any six-letter word inside a name, such as `covert_tunnel_sim`. They were recovered from history, and the examples #94 had reduced were restored.
 
 - #89 selected a run's records by timestamp. Two layers write no usable timestamp, so records were missed. #90 replaced this with recorded byte ranges.
 - #91 let the HTML report say PASS without applying the full safety contract. #96 corrects it.

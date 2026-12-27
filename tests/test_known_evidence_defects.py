@@ -91,12 +91,3 @@ def test_unparsable_rule_is_reported(tmp_path, capsys):
     except ValueError:
         reported = True
     assert reported
-
-
-@known("the taxonomy maps six layers that were never written")
-def test_taxonomy_names_only_real_layers():
-    text = (ROOT / "taxonomy/mitre_mappings.json").read_text(encoding="utf-8")
-    unwritten = ["covert_tunnel_sim", "entropy_anchor_sim", "entropy_seeder_sim",
-                 "manifest_hijack_sim", "packet_covert_channel_sim", "payload_timing_sim"]
-    assert not [layer for layer in unwritten
-                if layer in text and not list((ROOT / "core/layers").rglob(f"{layer}.py"))]

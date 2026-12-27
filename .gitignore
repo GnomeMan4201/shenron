@@ -22,8 +22,15 @@ frontend/dist/
 # Frontend dependencies
 frontend/node_modules/
 
-# Mutation / generated layer variants — never commit
-core/layers/*_??????_*.py
+# Mutation / generated layer variants — never commit. Their six-character
+# suffixes contain a capital or a digit. Requiring one keeps this from matching
+# ordinary names such as covert_tunnel_sim.
+core/layers/*_[A-Z0-9]?????_*.py
+core/layers/*_?[A-Z0-9]????_*.py
+core/layers/*_??[A-Z0-9]???_*.py
+core/layers/*_???[A-Z0-9]??_*.py
+core/layers/*_????[A-Z0-9]?_*.py
+core/layers/*_?????[A-Z0-9]_*.py
 
 # Backup files
 *.bak

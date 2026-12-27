@@ -20,12 +20,10 @@ def cli(tmp_path, *args):
 
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
-def test_layers_exist_and_unimplemented_ones_are_labelled_correctly(path):
+def test_named_layers_exist(path):
     canonical = discover_canonical()
     for phase in json.loads(path.read_text())["phases"].values():
         assert not [name for name in phase["layers"] if name not in canonical]
-        # When one of these is implemented, move it back into "layers".
-        assert not [name for name in phase.get("unimplemented_layers", []) if name in canonical]
 
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
