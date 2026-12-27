@@ -113,7 +113,7 @@ def test_missing_default_artifact_is_structured_error(inputs, tmp_path, monkeypa
     fake_module = tmp_path / "isolated" / "core" / "cli" / "commands" / "validate.py"
     monkeypatch.setattr(validate_cli, "__file__", str(fake_module))
     missing = tmp_path / "isolated" / "artifacts" / "demo" / "shenron_demo_run.jsonl"
-    args = SimpleNamespace(rules=str(rule), artifact=None, scenario="unused",
+    args = SimpleNamespace(rules=str(rule), artifact=None, scenario=None,
                            mutations=mutations, threshold=0.5, format="json", out=None)
     with pytest.raises(SystemExit) as caught:
         validate_cli.run(args)
