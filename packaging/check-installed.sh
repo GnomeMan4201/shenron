@@ -24,6 +24,12 @@ fails_with() {
     grep -qF -- "$text" "$work/out" || { cat "$work/out"; return 1; }
 }
 
+exits() {
+    want=$1; shift
+    "$@" >"$work/out" 2>&1; got=$?
+    [ "$got" -eq "$want" ] || { echo "exit $got, expected $want"; cat "$work/out"; return 1; }
+}
+
 check "guide is registered as documentation" sh -c "rpm -qd shenron | grep -qx $guide"
 check "guide is readable" test -r "$guide"
 check "installed files are unmodified" rpm -V shenron
@@ -47,7 +53,18 @@ check "campaign evidence passes --verify-safety" shenron --verify-safety campaig
 check "run all" shenron run all
 check "doctor" shenron doctor
 
+check "legacy Sigma command uses pySigma" prints "'TRIGGERED': 3," shenron --validate-sigma-dir /usr/share/shenron/sigma/rules --events "$demo"
+check "modern Sigma command agrees" prints "'TRIGGERED': 3," shenron sigma validate-dir /usr/share/shenron/sigma/rules --events "$demo" --match-mode strict
+for example in /usr/share/shenron/scenarios/examples/*.json; do
+    check "example $(basename "$example")" shenron --scenario "$example"
+done
+
 # What the guide says fails
+check "missing evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/shenron/sigma/rules --events missing.jsonl
+echo '{broken' >corrupt.jsonl
+check "corrupt evidence exits 3" exits 3 shenron sigma validate-dir /usr/share/shenron/sigma/rules --events corrupt.jsonl
+check "unknown scenario exits 3" exits 3 shenron validate --rules /usr/share/shenron/sigma/rules --scenario no-such-scenario
+check "doctor without evidence exits 1" exits 1 env SHENRON_HOME="$work/empty" shenron doctor
 check "bundled demo fails the audit" fails_with "Safety: FAIL (10 violations)" shenron audit bundle --events "$demo" --out demo-audit
 check "--demo needs a checkout" fails_with "generate_demo_artifacts.py" shenron --demo --out-dir demo-out
 check "--release-demo needs a checkout" fails_with "No module named 'scripts'" shenron --release-demo

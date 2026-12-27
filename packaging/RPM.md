@@ -55,6 +55,19 @@ To see an audit pass, use the `campaign` output from the quick start.
 safety metadata. They exit 0 only if every line passes, so they also fail on this
 file.
 
+## Exit statuses
+
+Scripts can rely on these:
+
+| Status | Meaning |
+|---|---|
+| 0 | The command finished and its check passed. For Sigma commands, evaluation finished; it does not mean a rule triggered. |
+| 1 | A check failed: a crashed layer, an unsupported assumption, or gaps found by `doctor`. |
+| 2 | The command line is wrong. |
+| 3 | Evidence, a rule or a named scenario is missing or unusable. |
+
+SHENRON 0.4.4 and earlier returned 0 for several of these failures.
+
 ## Repeatable results
 
 `--validate-all-assumptions` and `health` generate new evidence with a random
