@@ -85,6 +85,7 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 
 - The withdrawal warning first covered v0.1.0 only, then stopped at v0.4.1. v0.4.2 also has an affected layer and the broken validator. The maintainer's review caught this.
 - The runtime observer was described as proof that layers wrote only to the logs. It watched layers run, but not SHENRON's own loading, which created folders in `~/.shenron`. A locked-down container exposed it, and a release gate now compares the file system itself.
+- The first version of the guard missed threads on Python 3.10, which raises no event for them. The suite caught it on 3.10 after it passed on 3.13.
 - One full test run was invalid, because the working copy was switched to another branch while it ran. Test runs now use their own copy.
 - `58c5802` was pushed with a failing test, because a command did not stop when the test failed. The next commit fixed it.
 - The first test of old layers returned no results for v0.1.0 to v0.3.3. That was almost read as "no effects". The cause was a fixed path in those versions, which changes who was affected.

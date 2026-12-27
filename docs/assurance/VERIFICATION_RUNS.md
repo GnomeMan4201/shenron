@@ -35,6 +35,7 @@ The ATT&CK drift job for `ac5e757` also failed once, because the ATT&CK data cou
 | `0c979eb` | Full suite discarded: the working copy changed branch during the run |
 | `58c5802` | One failing test, `test_every_record_can_be_identified`, pushed by mistake. The test asked for more than SHENRON promises; `3d372b9` narrowed it |
 | `736f94a`, before commit | The new observer flagged SHENRON for creating its own relocated log folder, so 55 of 61 layers failed. Fixed before the commit |
+| `bd10a81` | One failing test on Python 3.10: a layer could start a thread that the guard did not see. This was a real gap, fixed in `7158c78` |
 
 ## RPM builds
 
