@@ -66,6 +66,22 @@ python3 -m core.ci.drift_gate
 
 ---
 
+## Reproduce the committed demo and open the dashboard
+
+The [hash-locked demo artifact](artifacts/demo/shenron_demo_run.jsonl) contains a
+mixed set of 50 synthetic records. Its [current evidence recount](artifacts/demo/shenron_demo_report.md)
+and [strict nested safety-contract report](artifacts/demo/safety_verification.md)
+distinguish 40 complete metadata records from 10 with missing nested fields.
+All 50 declare synthetic/non-executable status; the full nested contract does **not**
+pass on this fixture. The separate CI safety run validates newly generated evidence.
+
+Run `python scripts/verify_committed_demo.py` to verify that the Markdown reports
+match the locked artifact. This is a consistency check, not a safety certification.
+
+The optional [local dashboard setup](SETUP.md) builds the React interface and
+serves it on loopback. The [static report](docs/report/index.html) is a
+[historical snapshot](docs/report/VERIFICATION.md), not current-version results.
+
 ## What it does
 
 SHENRON generates structured synthetic telemetry across its canonical layer corpus and measures how detections change under mutation, across three dimensions. A brittleness score describes one rule, one set of synthetic events and one set of mutations. It is only informative when the mutations change fields the rule actually compares, and it is never a durability rating on its own (see [Scope and limits](#scope-and-limits)).

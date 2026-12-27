@@ -1,0 +1,2 @@
+# Optional, local-only dashboard server dependency.
+Flask>=3.1,<4
