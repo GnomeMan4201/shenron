@@ -697,41 +697,13 @@ def _legacy_dispatch():
         print(f"  {out_dir}/safety_verification.md")
         if args.charts:
             print(f"  docs/assets/shenron-demo/*.png")
-
-    elif args.verify_safety is not None:
-        import json
-        from core.safety.contract import verify_records, print_verification, verification_to_markdown
-        from pathlib import Path as _Path
-        from core.config import artifact_log_path as _artifact_log_path
-
-        if args.verify_safety == "latest":
-            jsonl_path = str(_artifact_log_path())
-        else:
-            jsonl_path = args.verify_safety
-
-        if not _Path(jsonl_path).exists():
-            print(f"  [!] File not found: {jsonl_path}")
+        if result["verdict"] != "PASS":
             sys.exit(1)
 
-        records = []
-        with open(jsonl_path) as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    try:
-                        records.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        pass
-
-        result = verify_records(records)
-        print_verification(result, source=jsonl_path)
-
-        # Write report
-        reports_dir = _Path("reports")
-        reports_dir.mkdir(exist_ok=True)
-        out_md = reports_dir / f"safety_verification_{_Path(jsonl_path).stem}.md"
-        out_md.write_text(verification_to_markdown(result, source=jsonl_path))
-        print(f"  [REPORT]      {out_md}")
+    elif args.verify_safety is not None:
+        from types import SimpleNamespace
+        from core.cli.commands.artifact import _handle_verify
+        _handle_verify(SimpleNamespace(jsonl=args.verify_safety))
 
     elif args.compare:
         from core.validation.scorer import score_by_run_id
