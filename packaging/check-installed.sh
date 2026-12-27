@@ -14,6 +14,10 @@ check() {
     if "$@" >"$work/log" 2>&1; then echo "ok    $label"
     else echo "FAIL  $label"; tail -5 "$work/log"; failed=1; fi
 }
+prints() {
+    text=$1; shift
+    "$@" >"$work/out" 2>&1 && grep -qF -- "$text" "$work/out" || { cat "$work/out"; return 1; }
+}
 fails_with() {
     text=$1; shift
     if "$@" >"$work/out" 2>&1; then echo "unexpectedly succeeded"; return 1; fi
@@ -33,6 +37,12 @@ check "passing seed" shenron --validate-all-assumptions --seed 2026110500 --scop
 check "failing seed fails and prints its replay command" fails_with "--seed 2026110506" shenron --validate-all-assumptions --seed 2026110506 --scope-dir scoped-negative
 check "scenario" shenron --scenario recon_to_exfil
 check "--report" shenron --report
+check "dry run" shenron --scenario recon_to_exfil --dry-run
+check "a dry run uses no evidence from earlier runs" prints "Evidence: 0 artifacts" shenron --report-v2
+check "a run without evidence is not a pass" prints "Safety contract: NOT VERIFIED" shenron --report-v2
+echo '{"layer":"<script>alert(1)</script>","simulation_only":true,"executable":true}' >unsafe.jsonl
+check "HTML report flags unsafe evidence" prints "Safety: UNSAFE" shenron report html --events unsafe.jsonl
+check "HTML report escapes evidence" sh -c "ls reports/*.html && ! grep -l '<script>alert' reports/*.html"
 check "campaign evidence passes --verify-safety" shenron --verify-safety campaign.jsonl
 check "run all" shenron run all
 check "doctor" shenron doctor

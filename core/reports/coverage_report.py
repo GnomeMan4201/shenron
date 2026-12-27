@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections import defaultdict
 
-from core.config import artifact_log_path, timeline_log_path, get_report_dir
+from core.config import timeline_log_path, get_report_dir
+from core.reports.run_evidence import load_run_evidence
 TIMELINE_LOG = timeline_log_path()
-ARTIFACT_LOG = artifact_log_path()
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / "shenron_manifest.json"
 REPORTS_DIR = get_report_dir()
 
@@ -17,12 +17,6 @@ def load_timeline():
     if not TIMELINE_LOG.exists():
         return []
     with open(TIMELINE_LOG) as f:
-        return [json.loads(line) for line in f if line.strip()]
-
-def load_artifacts():
-    if not ARTIFACT_LOG.exists():
-        return []
-    with open(ARTIFACT_LOG) as f:
         return [json.loads(line) for line in f if line.strip()]
 
 def load_manifest():
@@ -57,33 +51,16 @@ def get_scenario_runs(timeline):
         elif record.get("record_type") == "scenario_end" and current:
             current["stages_ok"] = record["stages_ok"]
             current["stages_failed"] = record["stages_failed"]
-            current["completed_at"] = record["timestamp"]
+            current["artifact_evidence"] = record.get("artifact_evidence")
             runs.append(current)
             current = None
     return runs
-
-def artifacts_for_run(run, artifacts):
-    """Artifacts emitted by this run's layers between its start and end.
-
-    The artifact log accumulates across runs and does not carry the scenario ID,
-    so matching on layer alone would also count every earlier run.
-    """
-    layers = {s["layer"] for s in run["stages"]}
-    start = datetime.fromisoformat(run["timestamp"])
-    end = datetime.fromisoformat(run["completed_at"])
-    return [
-        a for a in artifacts
-        if a.get("layer") in layers and a.get("timestamp")
-        and start <= datetime.fromisoformat(a["timestamp"]) <= end
-    ]
-
 
 def generate_report(scenario_id=None):
     """Write the report and return its path, or None when there is no matching run."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
     timeline = load_timeline()
-    artifacts = load_artifacts()
     manifest = load_manifest()
 
     runs = get_scenario_runs(timeline)
@@ -103,7 +80,8 @@ def generate_report(scenario_id=None):
     run = runs[-1]
 
     # Collect artifacts for this scenario run only
-    run_artifacts = artifacts_for_run(run, artifacts)
+    evidence = load_run_evidence(run)
+    run_artifacts = evidence.artifacts
 
     # Build technique coverage
     all_techniques = set(run["mitre_coverage"])
@@ -168,6 +146,7 @@ def generate_report(scenario_id=None):
             "log_sources_exercised": sorted(log_sources_hit),
             "event_types_emitted": sorted(event_types_emitted),
             "artifacts_generated": len(run_artifacts),
+            "evidence_basis": evidence.basis,
         },
         "detection_guidance": {
             "expected_detection_points": run["expected_detection_points"],
@@ -221,6 +200,7 @@ def generate_report(scenario_id=None):
         print(f"    {k:<35} {v}")
     print()
     print(f"  ARTIFACTS GENERATED  : {len(run_artifacts)}")
+    print(f"  EVIDENCE             : {evidence.basis}")
     print(f"  REPORT SAVED         : {report_path}")
     print()
 

@@ -262,84 +262,8 @@ def _legacy_dispatch():
         entries = compare_history(id_)
         print_comparison(id_, entries)
     elif getattr(args, 'report_html', False):
-        from pathlib import Path as _Path
-        from core.assumptions.legacy import documented_builtin_legacy_exclusion
-        _validate_assumption = validate_assumption  # use already-imported top-level
-        from core.config import artifact_log_path, timeline_log_path
-        import json as _json
-        from datetime import datetime as _dt, timezone as _tz
-
-        events_path = getattr(args, 'events', None)
-        if not events_path:
-            events_path = str(artifact_log_path())
-
-        # Read latest run info from timeline
-        timeline_p = timeline_log_path()
-        run_id = "manual"
-        campaign = "manual"
-        ts = _dt.now(_tz.utc).isoformat()
-        if timeline_p.exists():
-            lines = [l for l in timeline_p.read_text().splitlines() if l.strip()]
-            if lines:
-                last = _json.loads(lines[-1])
-                run_id  = last.get("run_id", run_id)
-                campaign = last.get("campaign_name", campaign)
-                ts = last.get("timestamp", ts)
-
-        report_data = {
-            "run_id":        run_id,
-            "campaign_name": campaign,
-            "timestamp":     ts,
-            "safety":        {"verdict": "PASS", "violations": []},
-            "coverage":      {"score": 0.0, "verdict": "UNKNOWN"},
-            "findings":      [],
-            "mitre_coverage": {},
-        }
-
-        # Load artifacts for findings + MITRE
-        from core.assumptions.loader import load_artifacts as _la
-        from collections import Counter as _C
-        arts = _la(events_path)
-        mitre = _C()
-        findings = []
-        for a in arts:
-            techs = a.get("mitre_techniques", [])
-            if isinstance(techs, str): techs = [techs]
-            for t in techs: mitre[t] += 1
-            if a.get("detection_opportunities"):
-                findings.append(a)
-        report_data["mitre_coverage"] = {t: {"count": n} for t,n in mitre.items()}
-        report_data["findings"] = findings[:50]
-
-        # Sigma results
-        sigma_results = []
-        from core.resources import resource_path
-        sigma_dir = _Path(resource_path("sigma/rules"))
-        if sigma_dir.exists() and _Path(events_path).exists():
-            for rp in sorted(sigma_dir.rglob("*.yml")):
-                r = evaluate_sigma_rule(str(rp), events_path)
-                sigma_results.append(r.to_dict())
-
-        # Assumption results
-        assumption_results = []
-        assumption_exclusions = []
-        assumption_dir = _Path(resource_path("assumptions/examples"))
-        if assumption_dir.exists() and _Path(events_path).exists():
-            for ap in sorted(assumption_dir.glob("*.yaml")):
-                exclusion = documented_builtin_legacy_exclusion(ap, assumption_dir)
-                if exclusion:
-                    assumption_exclusions.append(exclusion)
-                    continue
-                r = _validate_assumption(str(ap), events_path)
-                assumption_results.append(r.to_dict())
-
-        out = generate_html_report(
-            report_data,
-            sigma_results=sigma_results,
-            assumption_results=assumption_results,
-            assumption_exclusions=assumption_exclusions,
-        )
-        print(f"  [+] HTML report: {out}")
+        from core.cli.commands.report import _handle_html
+        _handle_html(args)
     elif getattr(args, 'validate_sigma', None):
         rule_path   = args.validate_sigma
         events_path = getattr(args, 'events', None)
@@ -710,7 +634,6 @@ def _legacy_dispatch():
         _handle_verify(SimpleNamespace(jsonl=args.verify_safety))
 
     elif args.compare:
-        from core.validation.scorer import score_by_run_id
         from core.reports.evidence import load_timeline, get_campaign_runs
         from core.compare import compare_runs, print_compare, compare_report_to_markdown
         from pathlib import Path as _Path
@@ -829,7 +752,8 @@ def _legacy_dispatch():
                 cov = score_by_run_id(run_id) if run_id != 'latest' else score_latest()
             path_out = write_report(rpt, output_dir='reports', validation=cov)
             print(f'  [+] Report written: {path_out}')
-            print(f'  [+] Safety contract: {"PASS" if rpt.safety.all_passed else "FAIL"}')
+            print(f'  [+] Evidence: {rpt.total_events} artifacts, {rpt.evidence_basis}')
+            print(f'  [+] Safety contract: {rpt.safety.verdict}')
     elif getattr(args, 'report', False):
         from core.reports.coverage_report import generate_report
         if generate_report() is None:

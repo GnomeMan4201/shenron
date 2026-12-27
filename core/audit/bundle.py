@@ -42,7 +42,7 @@ def run_audit_bundle(
     from core.schema.validator import validate_events_file
     from core.sigma.evaluator import evaluate_sigma_rule
     from core.assumptions.validator import validate_assumption
-    from core.reports.html_report import generate_html_report
+    from core.reports.html_report import assess_safety, generate_html_report
     from core.assumptions.loader import load_artifacts
 
     out = Path(out_dir)
@@ -368,7 +368,8 @@ def run_audit_bundle(
         "run_id":        "audit_bundle",
         "campaign_name": "audit",
         "timestamp":     ts,
-        "safety":        {"verdict": safety_verdict, "violations": safety_violations},
+        "safety":        {**assess_safety(arts), "verdict": safety_verdict,
+                          "violations": safety_violations},
         "coverage":      {"score": 0.0, "verdict": "AUDIT"},
         "findings":      [a for a in arts if a.get("detection_opportunities")][:50],
         "mitre_coverage":{t: {"count": n} for t, n in mitre.items()},

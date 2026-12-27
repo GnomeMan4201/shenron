@@ -6,50 +6,43 @@ def register(subparsers):
     sub = p.add_subparsers(dest="report_cmd", metavar="SUBCMD", required=True)
 
     # report html [--events <jsonl>]
-    html = sub.add_parser("html", help="generate standalone HTML report from latest run")
+    html = sub.add_parser("html", help="generate standalone HTML report from an events file or the artifact log")
     html.add_argument("--events", type=str, default=None, metavar="JSONL",
-                      help="JSONL events file (default: latest demo run)")
+                      help="JSONL events file (default: the artifact log, all runs)")
     html.set_defaults(func=_handle_html)
 
 
 def _handle_html(args):
-    import json
     from pathlib import Path
     from datetime import datetime, timezone
     from collections import Counter
 
-    from core.reports.html_report import generate_html_report
+    from core.reports.html_report import assess_safety, generate_html_report
     from core.sigma.evaluator import evaluate_sigma_rule
     from core.assumptions.validator import validate_assumption
     from core.assumptions.legacy import documented_builtin_legacy_exclusion
     from core.assumptions.loader import load_artifacts
-    from core.config import artifact_log_path, timeline_log_path
+    from core.config import artifact_log_path
 
     events_path = getattr(args, "events", None) or str(artifact_log_path())
 
-    timeline_p = timeline_log_path()
-    run_id   = "manual"
-    campaign = "manual"
+    # A file or the log can hold many runs, so do not label it as the latest one.
+    given    = bool(getattr(args, "events", None))
+    run_id   = "events-file" if given else "artifact-log"
+    campaign = Path(events_path).name if given else "all runs in the artifact log"
     ts       = datetime.now(timezone.utc).isoformat()
-    if timeline_p.exists():
-        raw_lines = [l for l in timeline_p.read_text().splitlines() if l.strip()]
-        if raw_lines:
-            last     = json.loads(raw_lines[-1])
-            run_id   = last.get("run_id", run_id)
-            campaign = last.get("campaign_name", campaign)
-            ts       = last.get("timestamp", ts)
 
     report_data = {
         "run_id":         run_id,
         "campaign_name":  campaign,
         "timestamp":      ts,
-        "safety":         {"verdict": "PASS", "violations": []},
         "coverage":       {"score": 0.0, "verdict": "UNKNOWN"},
         "findings":       [],
         "mitre_coverage": {},
     }
 
     arts    = load_artifacts(events_path)
+    report_data["safety"] = assess_safety(arts)
     mitre   = Counter()
     findings = []
     for a in arts:
@@ -89,4 +82,5 @@ def _handle_html(args):
         assumption_results=assumption_results,
         assumption_exclusions=assumption_exclusions,
     )
+    print(f"  [+] Safety: {report_data['safety']['verdict']} ({len(arts)} records)")
     print(f"  [+] HTML report: {out}")

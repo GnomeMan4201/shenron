@@ -12,7 +12,7 @@ def get(name): return _REGISTRY.get(name)
 def list_registered(): return sorted(_REGISTRY.keys())
 def get_layer_names() -> list: return sorted(_REGISTRY.keys())
 def get_registered_layers() -> dict: return dict(_REGISTRY)
-def _log_execution(name, status, notes=""):
+def _log_execution(name, status, notes="", artifacts=()):
     try:
         import importlib.util, os
         spec = importlib.util.spec_from_file_location(
@@ -23,9 +23,8 @@ def _log_execution(name, status, notes=""):
         spec.loader.exec_module(mod)
         if status == "executed":
             try:
-                from core.validation.stealth_scorer import score_layer_from_log
-                computed = score_layer_from_log(name)
-                score = str(computed) if computed >= 0 else "0"
+                from core.validation.stealth_scorer import score_layer
+                score = str(score_layer(name, list(artifacts)))
             except Exception:
                 score = "0"
         else:
@@ -37,9 +36,11 @@ def _log_execution(name, status, notes=""):
 def run(name, **kwargs):
     fn = get(name)
     if fn is None: return None
+    from core.reports.run_evidence import artifacts_since, log_position
+    start = log_position()
     try:
         fn(**kwargs)
-        _log_execution(name, "executed")
+        _log_execution(name, "executed", artifacts=artifacts_since(start))
         return True
     except Exception as e:
         _log_execution(name, "exec_failed", str(e))

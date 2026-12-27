@@ -15,8 +15,19 @@ class SafetyVerification:
     processes_spawned_false:bool = False
     all_passed:             bool = False
     violations:             List[str] = field(default_factory=list)
+    artifacts_checked:      int = 0
+
+    @property
+    def verdict(self) -> str:
+        """NOT VERIFIED when there were no artifacts, so an empty run is not a pass."""
+        if self.violations:
+            return "FAIL"
+        if self.artifacts_checked == 0:
+            return "NOT VERIFIED"
+        return "PASS" if self.all_passed else "FAIL"
 
     def evaluate(self, artifacts: list) -> "SafetyVerification":
+        self.artifacts_checked = len(artifacts)
         for art in artifacts:
             if art.get("simulation_only") is not True:
                 self.violations.append(f"simulation_only missing or false in {art.get('artifact_id','?')}")
@@ -109,6 +120,7 @@ class ShenronReport:
     safety:         SafetyVerification      = field(default_factory=SafetyVerification)
     artifacts:      List[EvidenceRef]       = field(default_factory=list)
     total_events:   int  = 0
+    evidence_basis: str  = ""
     alert_signatures: List[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -122,6 +134,7 @@ class ShenronReport:
             "phases_run":      self.phases_run,
             "layers_run":      self.layers_run,
             "total_events":    self.total_events,
+            "evidence_basis":  self.evidence_basis,
             "mitre":           self.mitre.to_dict(),
             "safety":          self.safety.to_dict(),
             "findings_count":  len(self.findings),
