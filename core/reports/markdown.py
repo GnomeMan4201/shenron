@@ -32,6 +32,12 @@ def _safety_badge(report: ShenronReport, passed: bool) -> str:
     return _safe_badge(passed)
 
 
+def _overall_badge(report: ShenronReport) -> str:
+    if report.safety.verdict == "INCOMPLETE":
+        return "⚪ INCOMPLETE (records do not state the full contract)"
+    return _safety_badge(report, report.safety.all_passed)
+
+
 def render_markdown(report: ShenronReport, validation=None) -> str:
     lines = []
     a = lines.append
@@ -43,7 +49,7 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     a(f"> **Run ID:** `{report.run_id}`  ")
     a(f"> **Generated:** {report.generated_at[:19]} UTC  ")
     a(f"> **Mode:** {'DRY RUN' if report.dry_run else 'SIMULATION'}  ")
-    a(f"> **Safety Contract:** {_safety_badge(report, report.safety.all_passed)}  ")
+    a(f"> **Safety Contract:** {_overall_badge(report)}  ")
     if report.evidence_basis:
         a(f"> **Evidence:** {report.total_events} artifacts, {report.evidence_basis}  ")
     a(f"")
@@ -61,12 +67,16 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
         f"**{len(set(report.mitre.techniques))} MITRE ATT&CK techniques** were represented."
     )
     a("")
-    a(f"No real network calls, process spawning, file writes, or executable payloads "
-      f"were produced. All output is synthetic JSONL telemetry for detector training.")
+    a("SHENRON is designed to emit synthetic telemetry without network calls, process "
+      "spawning or executable payloads. This report checks what the records declare; "
+      "it does not observe runtime behavior.")
     a("")
     safety_status = "**All safety contract checks passed.**" if report.safety.all_passed         else f"**⚠ {len(report.safety.violations)} safety violation(s) detected.**"
     if report.safety.verdict == "NOT VERIFIED":
         safety_status = "**No artifacts from this run are available, so its safety contract was not verified.**"
+    elif report.safety.verdict == "INCOMPLETE":
+        safety_status = ("**No record contradicts the safety contract, but some do not state all of it, "
+                         "so it is not verified.**")
     a(safety_status)
     a("")
     a("---")
@@ -210,7 +220,7 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
     a(f"| `no_payload_present: true` | {_safety_badge(report, report.safety.no_payload_present)} |")
     a(f"| `network_calls_made: false` | {_safety_badge(report, report.safety.network_calls_false)} |")
     a(f"| `processes_spawned: false` | {_safety_badge(report, report.safety.processes_spawned_false)} |")
-    a(f"| **Overall** | {_safety_badge(report, report.safety.all_passed)} |")
+    a(f"| **Overall** | {_overall_badge(report)} |")
     a("")
     if report.safety.violations:
         a("### Violations")
@@ -219,7 +229,9 @@ def render_markdown(report: ShenronReport, validation=None) -> str:
             a(f"- ⚠ {v}")
         a("")
     elif report.safety.artifacts_checked:
-        a("No violations detected. All simulation artifacts conform to the safety contract.")
+        a("No violations detected. All simulation artifacts conform to the safety contract."
+          if report.safety.verdict == "PASS" else
+          "No violations detected in the fields the records declare.")
         a("")
     a("---")
     a("")
