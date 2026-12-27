@@ -39,6 +39,9 @@ jobs:
       - name: Run test suite
         run: python3 -m pytest tests/ -q
 
+      - name: Enforce the release gates
+        run: python3 scripts/check_release_gates.py
+
       - name: Run static safety audit
         run: python3 shenron.py run all --dry-run
 

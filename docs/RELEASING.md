@@ -9,6 +9,7 @@ A stable release must satisfy all of the following:
 - `pyproject.toml` contains the intended semantic version;
 - `CHANGELOG.md` has a dated section for that version;
 - `python3 scripts/check_release_version.py` passes;
+- every gate in `docs/assurance/release_gates.json` passes: `python3 scripts/check_release_gates.py`;
 - the pull request CI is green;
 - the merged `main` CI is green;
 - the release tag is exactly `v<project-version>`;
@@ -26,6 +27,7 @@ The GitHub release is the public release record. This repository does not claim 
 ```bash
 python3 scripts/check_release_version.py
 python3 -m pytest tests/ -q
+python3 scripts/check_release_gates.py
 python3 shenron.py run all --dry-run
 python3 shenron.py --validate-all-assumptions --seed 2026110500
 python3 -m build
