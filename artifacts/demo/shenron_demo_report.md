@@ -17,7 +17,7 @@ records. A declared flag is not independently observed runtime behavior.
 | Records satisfying the complete nested safety contract | 40 |
 | Records missing at least one required nested field | 10 |
 | Incorrect nested field values recorded | 0 |
-| Strict nested contract verdict | FAIL |
+| Strict nested contract verdict | INCOMPLETE |
 
 Explicit run IDs: 1. Records without a run ID: 10.
 Do not interpret the mixed fixture as a single complete campaign.

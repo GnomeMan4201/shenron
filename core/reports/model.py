@@ -18,39 +18,35 @@ class SafetyVerification:
     artifacts_checked:      int = 0
     contract_complete:      bool = False
 
+    contract_verdict:       str = "NO_RECORDS"
+    undeclared:             set = field(default_factory=set)
+
     @property
     def verdict(self) -> str:
-        """PASS only if every artifact meets the full contract in core.safety.contract."""
+        """The verdict from core.safety.contract, the only place that decides it."""
         if self.violations:
             return "FAIL"
-        if self.artifacts_checked == 0:
-            return "NOT VERIFIED"
-        if not self.all_passed:
-            return "FAIL"
-        return "PASS" if self.contract_complete else "INCOMPLETE"
+        return "NOT VERIFIED" if self.contract_verdict == "NO_RECORDS" else self.contract_verdict
 
     def evaluate(self, artifacts: list) -> "SafetyVerification":
         from core.safety.contract import verify_records
+        result = verify_records(artifacts)
         self.artifacts_checked = len(artifacts)
-        self.contract_complete = verify_records(artifacts)["verdict"] == "PASS"
-        for art in artifacts:
-            if art.get("simulation_only") is not True:
-                self.violations.append(f"simulation_only missing or false in {art.get('artifact_id','?')}")
-            if art.get("executable") is True:
-                self.violations.append(f"executable is True in {art.get('artifact_id','?')}")
-            if "no_payload_present" in art and art.get("no_payload_present") is not True:
-                self.violations.append(f"no_payload_present false in {art.get('artifact_id','?')}")
-            if art.get("network_calls_made") is True:
-                self.violations.append(f"network_calls_made true in {art.get('artifact_id','?')}")
-            if art.get("processes_spawned") is True:
-                self.violations.append(f"processes_spawned true in {art.get('artifact_id','?')}")
+        self.contract_verdict = result["verdict"]
+        self.contract_complete = result["verdict"] == "PASS"
+        self.violations = [
+            f"{name} contradicts the contract in {artifacts[v['index']].get('artifact_id', '?')}"
+            for v in result["violations"] for name, status in v["fields"].items() if status == "FAIL"]
 
-        self.simulation_only        = all(a.get("simulation_only") is True for a in artifacts) if artifacts else True
-        self.executable_false       = all(a.get("executable") is False for a in artifacts) if artifacts else True
-        self.no_payload_present     = all(a.get("no_payload_present") is not False for a in artifacts) if artifacts else True
-        self.network_calls_false    = all(a.get("network_calls_made") is not True for a in artifacts) if artifacts else True
-        self.processes_spawned_false= all(a.get("processes_spawned") is not True for a in artifacts) if artifacts else True
-        self.all_passed             = len(self.violations) == 0
+        def holds(name):
+            return result["per_field"][name]["fail"] == 0
+        self.simulation_only         = all(a.get("simulation_only") is True for a in artifacts)
+        self.executable_false        = holds("executable")
+        self.no_payload_present      = holds("payload_present")
+        self.network_calls_false     = holds("network_connection")
+        self.processes_spawned_false = holds("subprocess_spawned")
+        self.all_passed              = self.contract_verdict in ("PASS", "NO_RECORDS")
+        self.undeclared              = {name for name, n in result["per_field"].items() if n["missing"]}
         return self
 
     def to_dict(self) -> dict:
