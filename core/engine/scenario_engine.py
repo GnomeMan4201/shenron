@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from core.engine.layer_loader import load_layer, discover_canonical
 from core.engine import payload_registry
+from core.reports.run_evidence import evidence_range, exclusive_run, log_position
 
 SCENARIO_DIR = Path(__file__).parent.parent.parent / "scenarios"
 from core.config import timeline_log_path as _timeline_log_path, artifact_log_path
@@ -165,6 +166,7 @@ def _run_phase_scenario(path, dry_run, verbose):
     return cycle.run_id, results
 
 
+@exclusive_run()
 def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
     # Load scenario definition
     if scenario_name_or_path in BUILTIN_SCENARIOS:
@@ -208,7 +210,6 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
         print(f"  [!] Missing layers: {missing}")
         return None
 
-    from core.reports.run_evidence import evidence_range, log_position
     evidence_start = log_position()
 
     # Write scenario header to timeline
