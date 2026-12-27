@@ -10,6 +10,54 @@ permissions:
   contents: read
 
 jobs:
+  dashboard-smoke:
+    name: Dashboard build, local smoke and committed evidence report consistency
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install core and optional dashboard dependencies
+        run: |
+          python -m pip install -c constraints/ci.txt -e . -r requirements-dashboard.txt
+          python -m pip check
+      - name: Verify reports against the locked mixed fixture without modifying it
+        run: python scripts/verify_committed_demo.py
+      - name: Build from the committed npm lockfile
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Reject reported high or critical frontend dependency advisories
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Check built assets and read-only local endpoints
+        run: python scripts/check_dashboard.py
+      - name: Render the loopback dashboard in headless Chrome
+        run: |
+          python app.py > /tmp/shenron-dashboard.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5000/api/health > /dev/null
+          timeout 60 google-chrome --headless --disable-gpu --disable-dev-shm-usage --disable-background-networking --no-sandbox --virtual-time-budget=10000 --dump-dom http://127.0.0.1:5000/ > /tmp/shenron-dashboard-dom.html
+          grep -F '<h1>Brittleness Scoreboard</h1>' /tmp/shenron-dashboard-dom.html > /dev/null
+          grep -F 'Fetch current ATT&amp;CK data on request.' /tmp/shenron-dashboard-dom.html > /dev/null
+          if grep -F 'GET /api/drift' /tmp/shenron-dashboard.log; then
+            echo 'Initial render must not automatically contact the ATT&CK drift endpoint.'
+            exit 1
+          fi
+          echo 'Dashboard first view rendered in Chrome; drift fetch is opt-in.'
+
   html-cli:
     name: HTML report CLI (exclusions and fail-closed inputs)
     runs-on: ubuntu-24.04

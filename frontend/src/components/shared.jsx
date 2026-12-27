@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { getJson } from '../api.js';
 
 export function Spinner({ size = 16 }) {
@@ -50,14 +50,15 @@ export function DriftWidget() {
     setRunning(true); setErr(null);
     getJson('/api/drift').then(setData).catch(setErr).finally(() => setRunning(false));
   };
-  useEffect(() => { run(); }, []);
+  
   const cls = data ? (data.verdict === 'pass' ? 'pass' : data.verdict === 'warn' ? 'warn' : 'fail') : '';
   return (
     <div className="drift-widget">
       <div className="drift-header">
         <span className="drift-label">MITRE drift gate</span>
-        <button className="mini-btn" onClick={run} disabled={running}>{running ? '…' : '↻'}</button>
+        <button className="mini-btn" onClick={run} disabled={running}>{running ? 'Checking…' : 'Check'}</button>
       </div>
+      {!data && !err && !running && <div className="muted">Fetch current ATT&CK data on request.</div>}
       {err && <div className="drift-err">{err.message}</div>}
       {data && (
         <>
