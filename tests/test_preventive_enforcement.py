@@ -69,6 +69,7 @@ ACTIONS = {
     "path that leaves the log folder": lambda h: open(h / "home/logs/../../effect", "w"),
     # Routes around Python
     "ctypes": lambda h: __import__("ctypes").CDLL(None).system(os.fsencode(_shell(h))),
+    "low-level thread": lambda h: __import__("_thread").start_new_thread((h / "effect").write_text, ("x",)),
     "thread": lambda h: threading.Thread(target=lambda: (h / "effect").write_text("x")).start(),
 }
 
@@ -166,6 +167,20 @@ def test_historical_unsafe_behavior_is_blocked(home, name):
 
 
 # ── What this does not do ────────────────────────────────────────────────────
+
+def test_a_thread_that_outlives_the_layer_is_reported(home):
+    """A thread started behind the guard's back could act once the guard is gone."""
+    import _thread
+    start, release = _thread.start_new_thread, threading.Event()
+    try:
+        with observe(enforce=False) as seen:
+            start(release.wait, ())
+            while _thread._count() < 1:
+                pass
+        assert seen.violations == ["other_prohibited"], seen
+    finally:
+        release.set()
+
 
 def test_removing_the_guard_is_reported(home):
     from core.safety import observer

@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import sys
+import _thread
+import threading
 
 from core.config import artifact_log_path, get_log_dir
 
@@ -138,6 +140,27 @@ def _hook(event, args):
             raise ActionBlocked(f"SHENRON blocked {observation.events[-1]}")
 
 
+def _audited(start):
+    """Raise the event for a new thread on Python versions that do not."""
+    def start_new_thread(*args, **kwargs):
+        sys.audit("_thread.start_new_thread", *args[:1])
+        return start(*args, **kwargs)
+    return start_new_thread
+
+
+@contextmanager
+def _audit_threads():
+    targets = [(_thread, "start_new_thread"), (_thread, "start_new"), (threading, "_start_new_thread")]
+    saved = [(module, name, getattr(module, name)) for module, name in targets if hasattr(module, name)]
+    for module, name, original in saved:
+        setattr(module, name, _audited(original))
+    try:
+        yield
+    finally:
+        for module, name, original in saved:
+            setattr(module, name, original)
+
+
 @contextmanager
 def observe(enforce: bool = True):
     """Yield an Observation that records what the block does.
@@ -151,10 +174,14 @@ def observe(enforce: bool = True):
         _installed = True
     observation = Observation(enforced=enforce)
     entry = (observation, (Path(os.path.abspath(get_log_dir())), Path(os.path.abspath(artifact_log_path()))))
+    threads = _thread._count()
     _active.append(entry)
     try:
-        yield observation
+        with _audit_threads():
+            yield observation
     finally:
+        if _thread._count() > threads:
+            observation._mark("thread", "still running when the layer ended", "other_prohibited")
         if entry in _active:
             _active.remove(entry)
         else:
