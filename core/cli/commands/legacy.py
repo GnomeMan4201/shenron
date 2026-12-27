@@ -277,7 +277,7 @@ def _legacy_dispatch():
         if not args.events:
             p.error("--validate-sigma and --validate-sigma-dir require --events <jsonl>")
         request = SimpleNamespace(rule=args.validate_sigma, dir=args.validate_sigma_dir,
-                                  events=args.events, match_mode="tolerant")
+                                  events=args.events, match_mode="strict")
         if args.validate_sigma:
             sigma_commands._handle_validate(request)
         else:
