@@ -6,8 +6,11 @@ SHENRON is a defensive simulation and detection-engineering project. Safety-boun
 
 | Version | Supported |
 |---|---|
-| 0.4.x | Yes |
-| Earlier versions | No |
+| 0.4.5, not yet published, and current `main` | Yes |
+| 0.4.4 | Limited: no unsafe layer behavior was found, but it has known evidence defects |
+| **0.1.0 to 0.4.2** | **Withdrawn. Do not use.** |
+
+**Safety advisory:** in 0.1.0 to 0.4.2, some simulation layers performed real actions, including deleting folders and running a shell command. See [who is affected and what to do](docs/assurance/HISTORICAL_SAFETY_ADVISORY.md).
 
 Use the latest published release before reporting a defect that may already be fixed.
 

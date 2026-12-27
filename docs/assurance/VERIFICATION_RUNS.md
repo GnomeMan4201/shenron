@@ -4,7 +4,7 @@ Runs from the December 2026 audit, including the failed ones. GitHub keeps logs 
 
 ## Merges
 
-CI tests a pull request's own commit, not the merge. For #102 to #105, the merged tree was also compared with the tested commit and was identical each time.
+CI tests a pull request's own commit, not the merge. For #102 to #109, the merged tree was also compared with the tested commit and was identical each time.
 
 | PR | Tested commit | Merge commit |
 |---|---|---|
@@ -12,6 +12,10 @@ CI tests a pull request's own commit, not the merge. For #102 to #105, the merge
 | #103 | `14f3bcf` | `5993372` |
 | #104 | `93af98c` | `1745a40` |
 | #105 | `b6ff0ee` | `5b484e8` |
+| #106 | `736f94a` | `3564383` |
+| #107 | `3d372b9` | `5a9e54e` |
+| #108 | `bc356f5` | `7ea0d0c` |
+| #109 | `011fc2f` | `070a3ba` |
 
 ## Failed CI runs
 
@@ -23,6 +27,14 @@ CI tests a pull request's own commit, not the merge. For #102 to #105, the merge
 | [52061665383](https://github.com/GnomeMan4201/shenron/actions/runs/52061665383), [52062254113](https://github.com/GnomeMan4201/shenron/actions/runs/52062254113) | `fd7479a`, `ed7287c` | #105 | Inherited | `b6ff0ee` |
 
 The ATT&CK drift job for `ac5e757` also failed once, because the ATT&CK data could not be downloaded. The rerun passed on the same commit.
+
+## Failed or invalid local runs
+
+| Commit | What happened |
+|---|---|
+| `0c979eb` | Full suite discarded: the working copy changed branch during the run |
+| `58c5802` | One failing test, `test_every_record_can_be_identified`, pushed by mistake. The test asked for more than SHENRON promises; `3d372b9` narrowed it |
+| `736f94a`, before commit | The new observer flagged SHENRON for creating its own relocated log folder, so 55 of 61 layers failed. Fixed before the commit |
 
 ## RPM builds
 

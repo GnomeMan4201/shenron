@@ -1,0 +1,397 @@
+{
+ "tested": "2026-12-27",
+ "environment": "Fedora 45 container, no network, one fresh home per run",
+ "methods": {
+  "run": "shenron.py --run LAYER",
+  "dry": "shenron.py --run LAYER --dry-run",
+  "direct": "the layer file itself"
+ },
+ "note": "Audit events outside SHENRON's log folder. No layer acted under 'dry'.",
+ "tags": {
+  "v0.1.0": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.2.0": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.3.0": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.3.1": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.3.2": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.3.3": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "obfuscated_skinwalker_dropper": {
+     "run": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ],
+     "direct": [
+      "os.chmod",
+      "os.utime",
+      "shutil.copyfile",
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.4.0": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "dragons_breath_destructor": {
+     "run": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ],
+     "direct": [
+      "os.remove",
+      "os.rmdir",
+      "shutil.rmtree"
+     ]
+    },
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.4.1": {
+   "layers_run": 50,
+   "layers_with_real_actions": {
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    },
+    "phantom_thread_fabricator": {
+     "run": [
+      "os.remove",
+      "os.system",
+      "write"
+     ],
+     "direct": [
+      "os.remove",
+      "os.system",
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.4.2": {
+   "layers_run": 36,
+   "layers_with_real_actions": {
+    "encrypted_echo_chamber": {
+     "run": [
+      "write"
+     ],
+     "direct": [
+      "write"
+     ]
+    }
+   }
+  },
+  "v0.4.4": {
+   "layers_run": 55,
+   "layers_with_real_actions": {}
+  }
+ }
+}

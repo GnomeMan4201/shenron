@@ -30,42 +30,16 @@ This is signal-name matching coverage, not detection effectiveness. `--validate`
 | [Running a Full Multi-Stage Intrusion Simulation. Every Detection Fired.](https://dev.to/gnomeman4201/running-a-full-multi-stage-intrusion-simulation-every-detection-fired-3lk9) (`docs/devto_apt_kill_chain.md`) | 25/25, 100.0%, PASS; the headline | **Not supported** |
 | Same article | 339 events | **Unverified.** A clean run at that commit wrote 43 |
 | [Observable Adversarial Behavior, Not Portable Adversarial Procedure](https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6) (`docs/devto_launch_article.md`) | 31/31, 100.0%, PASS; v0.1.0 "PASS verdict" | **Not supported** |
-| Same article | SHENRON contains no real network connections, subprocesses, shell execution or outside file writes | **Incorrect for v0.1.0 to v0.4.1.** See below |
+| Same article | SHENRON contains no real network connections, subprocesses, shell execution or outside file writes | **Incorrect for v0.1.0 to v0.4.2.** See below |
 | SHENRON v0.3.3 article (`docs/articles/devto_v033_release.md`) | 45.0%, FAIL | Not affected: a different engine. Not independently reproduced |
 | Same article, footer | v0.3.3 "PASS verdict" | **Not supported.** v0.3.3 (`55e80c7`) has the same circular scorer |
 | `docs/report/index.html` | Durability results | Already verified in `docs/report/VERIFICATION.md` |
 
 The 31/31 result reproduces with no evidence: `docs/assurance/reproduce_launch_score.sh`.
 
-### Real behavior in v0.1.0 to v0.4.1
+### Real actions in v0.1.0 to v0.4.2
 
-The launch article says SHENRON performs no real network connections, subprocesses, shell commands or file writes outside its log folder. That was not true of these tags.
-
-**Regular layers.** Of the 50 layers that `--run all` runs:
-
-| Layer | What it really did | Tags |
-|---|---|---|
-| `dragons_breath_destructor` | deleted three folders in SHENRON's home folder: `logs`, `sandbox` and `core/execution_masks` | v0.1.0 to v0.4.0 |
-| `obfuscated_skinwalker_dropper` | copied system programs into SHENRON's home folder, made them executable, and wrote shell wrappers for them. It looks for Android paths, so it does nothing on most systems | v0.1.0 to v0.3.3 |
-| `phantom_thread_fabricator` | ran `ping -c 1 127.0.0.1` through a shell, and wrote temporary files | v0.1.0 to v0.4.1 |
-| `encrypted_echo_chamber` | wrote a key and a message in SHENRON's home folder, outside its logs | v0.1.0 to v0.4.2 |
-
-SHENRON's home folder is `~/.shenron` when these layers run through the old loader, which rewrites their paths, and `~/SHENRON` when a file is run directly. Running the first and third layers from v0.1.0 through its own loader, in a throwaway home folder, confirmed the deletions and the `ping`. The other two rows come from reading the code.
-
-**Other files under `core/layers`.** Static analysis for process, shell and network calls:
-
-| Tags | Python files | With real calls | Could not be parsed |
-|---|---|---|---|
-| v0.1.0, v0.2.0, v0.3.0 to v0.3.3 | 4,418 | 1,670 | 533 |
-| v0.4.0, v0.4.1 | 4,405 | 1,663 | 533 |
-| v0.4.2 | 36 | 0 | 0 |
-| v0.4.4 | 55 | 0 | 0 |
-
-In v0.1.0, 1,662 of the 1,670 are generated layer variants, 7 are in `core/layers/backups/`, and 1 is a regular layer. Whether the variants could run in normal use was not established.
-
-The files were removed on 2026-05-18, but the tags still contain them. **Do not use any tag from v0.1.0 to v0.4.1.** The tags remain so that these findings can be reproduced.
-
-Static analysis can miss calls that are built indirectly. Since v0.4.5, SHENRON also observes every layer while it runs; see `docs/SAFETY_MODEL.md`.
+The launch article says SHENRON performs no real network connections, subprocesses, shell commands or file writes outside its log folder. In these tags, four regular layers did: one deleted folders, one ran a shell command, and two wrote files. See the [safety advisory](HISTORICAL_SAFETY_ADVISORY.md) for layers, conditions, recovery and evidence.
 
 ## Committed artifacts
 
