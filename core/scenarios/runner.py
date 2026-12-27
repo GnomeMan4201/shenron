@@ -18,10 +18,8 @@ MANIFEST_PATH = Path(__file__).parent.parent.parent / "shenron_manifest.json"
 
 
 def _load_manifest_index() -> dict:
-    if not MANIFEST_PATH.exists():
-        return {}
-    manifest = json.loads(MANIFEST_PATH.read_text())
-    return {layer["name"]: layer for layer in manifest.get("layers", [])}
+    from core.manifest import load_manifest_index
+    return load_manifest_index(MANIFEST_PATH)
 
 
 def _write_timeline(record: dict):

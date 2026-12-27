@@ -20,10 +20,8 @@ def load_timeline():
         return [json.loads(line) for line in f if line.strip()]
 
 def load_manifest():
-    if not MANIFEST_PATH.exists():
-        return {}
-    manifest = json.loads(MANIFEST_PATH.read_text())
-    return {layer["name"]: layer for layer in manifest["layers"]}
+    from core.manifest import load_manifest_index
+    return load_manifest_index(MANIFEST_PATH)
 
 def get_scenario_runs(timeline):
     runs = []

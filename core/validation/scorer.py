@@ -59,8 +59,12 @@ def _match_expectation(
     exp: DetectionExpectation,
     artifacts_by_layer: dict,
     all_artifacts: list,
-    manifest: dict,
 ) -> DetectionResult:
+    """Match an expectation against evidence only.
+
+    Never against the manifest: expectations come from it, so every one would
+    match itself and any run, even one with no evidence, would score 100%.
+    """
     result = DetectionResult(expectation=exp)
 
     # Candidate artifacts: prefer layer-specific, fall back to all
@@ -69,18 +73,6 @@ def _match_expectation(
         candidates = artifacts_by_layer[exp.layer]
     else:
         candidates = all_artifacts
-
-    # Also check manifest alert_signatures and expected_events for all layers
-    manifest_signals = []
-    for layer_data in manifest.get("layers", []):
-        if not isinstance(layer_data, dict):
-            continue
-        layer_name = layer_data.get("name", "")
-        det = layer_data.get("detection", {})
-        for sig in det.get("alert_signatures", []):
-            manifest_signals.append((layer_name, sig))
-        for evt in det.get("expected_events", []):
-            manifest_signals.append((layer_name, evt))
 
     # 1. Exact match against artifact signals
     for art in candidates:
@@ -94,16 +86,7 @@ def _match_expectation(
                 result.evidence_count += 1
                 return result
 
-    # 2. Exact match against manifest signals
-    for layer_name, sig in manifest_signals:
-        if _exact_match(exp.normalized, sig):
-            result.status        = DetectionStatus.PASS
-            result.matched_layer = layer_name
-            result.match_reason  = f"manifest exact match on '{sig}'"
-            result.evidence_count = 1
-            return result
-
-    # 3. Partial match against artifact signals
+    # 2. Partial match against artifact signals
     for art in candidates:
         signals = _artifact_signals(art)
         for sig in signals:
@@ -116,16 +99,7 @@ def _match_expectation(
     if result.status == DetectionStatus.PARTIAL:
         return result
 
-    # 4. Partial match against manifest
-    for layer_name, sig in manifest_signals:
-        if _partial_match(exp.normalized, sig):
-            result.status        = DetectionStatus.PARTIAL
-            result.matched_layer = layer_name
-            result.match_reason  = f"manifest partial match on '{sig}'"
-            result.evidence_count = 1
-            return result
-
-    # 5. MITRE technique match
+    # 3. MITRE technique match
     if exp.mitre_technique:
         for art in all_artifacts:
             techs = art.get("mitre_techniques", [])
@@ -137,7 +111,7 @@ def _match_expectation(
                 return result
 
     result.status       = DetectionStatus.MISS
-    result.match_reason = "no matching artifact or manifest signal found"
+    result.match_reason = "no matching artifact found"
     return result
 
 
@@ -193,7 +167,7 @@ def score_run(run: dict, artifacts: list, scenario: Optional[dict] = None) -> De
     # Score each expectation
     results = []
     for exp in expectations:
-        result = _match_expectation(exp, artifacts_by_layer, run_artifacts, manifest)
+        result = _match_expectation(exp, artifacts_by_layer, run_artifacts)
         results.append(result)
 
     report = DetectionCoverageReport(
