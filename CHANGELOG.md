@@ -12,7 +12,7 @@ All notable changes to SHENRON are documented here.
 - Graph evidence passed as `.json` is qualified the same way as JSONL evidence, and evidence field names written with invisible, compatibility-form or repeated separator characters are rejected instead of ignored
 
 ### Added
-- RPM spec and Packit configuration for Fedora and CentOS Stream 10; pySigma is bundled because neither distribution packages it
+- RPM spec and Packit configuration for Fedora and CentOS Stream 10; pySigma is bundled because neither distribution packages it. `packaging/RPM.md` is the installed user guide
 - Reproducible CI dependency constraints with `pip check` across test, safety, drift, assumption, wheel-install, and release-validation paths
 - A Python 3.10 minimum-dependency compatibility lane that installs the declared dependency floors explicitly and runs the full test suite
 

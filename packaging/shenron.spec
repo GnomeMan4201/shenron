@@ -65,15 +65,19 @@ find "$appdir" -type f -exec chmod 0644 {} +
 # Private modules are run by the interpreter, never executed directly
 find "$appdir" -name '*.py' -exec sed -i '1{/^#!/d}' {} +
 install -Dpm 0755 packaging/shenron.sh %{buildroot}%{_bindir}/%{name}
+install -d %{buildroot}%{_docdir}/%{name}
+install -pm 0644 README.md CHANGELOG.md SECURITY.md packaging/RPM.md \
+    %{buildroot}%{_docdir}/%{name}/
 %py_byte_compile %{python3} "$appdir"
 
 %check
+cmp packaging/RPM.md %{buildroot}%{_docdir}/%{name}/RPM.md
 export PYTHONPATH="$PWD/pysigma-%{pysigma_version}" SHENRON_HOME="$PWD/.test-home"
 %{python3} -m pytest tests -q -p no:cacheprovider
 
 %files
 %license LICENSE LICENSE.pysigma
-%doc README.md CHANGELOG.md SECURITY.md
+%doc %{_docdir}/%{name}/
 %{_bindir}/%{name}
 %{_datadir}/%{name}/
 

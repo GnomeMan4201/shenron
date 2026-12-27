@@ -1,0 +1,42 @@
+#!/bin/sh
+# Checks an installed SHENRON RPM. Run as a normal user:
+#   sh packaging/check-installed.sh
+set -u
+guide=/usr/share/doc/shenron/RPM.md
+demo=/usr/share/shenron/artifacts/demo/shenron_demo_run.jsonl
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+export SHENRON_HOME="$work/home"
+cd "$work" || exit 1
+failed=0
+check() {
+    label=$1; shift
+    if "$@" >"$work/log" 2>&1; then echo "ok    $label"
+    else echo "FAIL  $label"; tail -5 "$work/log"; failed=1; fi
+}
+fails_with() {
+    text=$1; shift
+    if "$@" >"$work/out" 2>&1; then echo "unexpectedly succeeded"; return 1; fi
+    grep -qF -- "$text" "$work/out" || { cat "$work/out"; return 1; }
+}
+
+check "guide is registered as documentation" sh -c "rpm -qd shenron | grep -qx $guide"
+check "guide is readable" test -r "$guide"
+check "installed files are unmodified" rpm -V shenron
+check "both licenses are installed" sh -c 'test "$(rpm -qL shenron | wc -l)" -eq 2'
+
+# What the guide says works
+check "quickstart" shenron quickstart
+check "campaign" shenron campaign --scenario apt29-style --output campaign.jsonl
+check "campaign evidence passes the audit" shenron audit bundle --events campaign.jsonl --out audit
+check "seeded assumptions" shenron --validate-all-assumptions --seed 2026110500 --scope-dir scoped
+check "run all" shenron run all
+check "doctor" shenron doctor
+
+# What the guide says does not work
+check "bundled demo fails the audit" fails_with "Safety: FAIL (10 violations)" shenron audit bundle --events "$demo" --out demo-audit
+check "--demo needs a checkout" fails_with "generate_demo_artifacts.py" shenron --demo --out-dir demo-out
+check "--release-demo needs a checkout" fails_with "No module named 'scripts'" shenron --release-demo
+check "--report is broken" fails_with "generate_report.py" shenron --report
+
+exit "$failed"
