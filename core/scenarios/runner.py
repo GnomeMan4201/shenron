@@ -127,10 +127,14 @@ def run_scenario(scenario_path, dry_run=True, campaign_name=None, verbose=True) 
                 payload_registry.clear()
                 ok, err = load_layer(layer_name, canonical[layer_name])
                 if ok:
-                    payload_registry.run(layer_name)
-                    result.layers_run.append(layer_name)
-                    if verbose:
-                        print(f"           → executed")
+                    if payload_registry.run(layer_name):
+                        result.layers_run.append(layer_name)
+                        if verbose:
+                            print(f"           → executed")
+                    else:
+                        result.errors.append(f"{layer_name}: layer did not complete")
+                        if verbose:
+                            print(f"           → FAILED")
                 else:
                     result.errors.append(f"{layer_name}: {err}")
             else:

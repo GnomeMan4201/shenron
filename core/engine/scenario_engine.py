@@ -230,10 +230,11 @@ def run_scenario(scenario_name_or_path, dry_run=False, verbose=True):
             payload_registry.clear()
             ok, err = load_layer(layer, canonical[layer])
             if ok:
-                payload_registry.run(layer)
-                results.append({"stage": i+1, "layer": layer, "status": "executed"})
+                # run() returns False when the layer raised, None when it never registered.
+                status = "executed" if payload_registry.run(layer) else "failed: layer did not complete"
+                results.append({"stage": i+1, "layer": layer, "status": status})
                 if verbose:
-                    print(f"  status          : executed\n")
+                    print(f"  status          : {status}\n")
             else:
                 results.append({"stage": i+1, "layer": layer, "status": f"failed: {err}"})
                 if verbose:

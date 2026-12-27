@@ -34,7 +34,7 @@ def register(subparsers):
 
 
 def handle(args):
-    from core.campaign.builder import CampaignBuilder, SCENARIOS
+    from core.campaign.builder import CampaignBuilder, LayerExecutionError, SCENARIOS
 
     if getattr(args, "list_scenarios", False):
         print("\n  Available Campaign Scenarios:")
@@ -43,8 +43,15 @@ def handle(args):
         print()
         return
 
+    if args.scenario not in SCENARIOS:
+        print(f"  [!] Unknown scenario: {args.scenario}. Available: {', '.join(SCENARIOS)}")
+        sys.exit(1)
     builder = CampaignBuilder.from_scenario(args.scenario, args.length)
-    campaign = builder.build()
+    try:
+        campaign = builder.build()
+    except LayerExecutionError as exc:
+        print(f"  [!] {exc}", file=sys.stderr)
+        sys.exit(1)
     artifacts = builder.to_jsonl()
 
     out_path = args.output or f"artifacts/campaigns/{campaign.campaign_id}.jsonl"

@@ -107,6 +107,7 @@ def cmd_run(args):
     print()
     print(f"  {ok_count} ok  |  {fail_count} failed")
     print()
+    return ok_count > 0 and fail_count == 0
 
 def cmd_layer(args):
     """--layer <name> [--dry-run] (legacy single-layer interface)"""
@@ -241,16 +242,21 @@ def _legacy_dispatch():
         if scope_out:
             import os as _os
             _os.environ["SHENRON_SCOPED_LOG"] = scope_out
-        cmd_run(args)
+        completed = cmd_run(args)
         if scope_out:
             print(f"  [SCOPED OUTPUT] {scope_out}")
+        if not completed:
+            sys.exit(1)
     elif args.categories:   cmd_run(type('A', (), {
                                 'run': args.categories,
                                 'dry_run': args.dry_run
-                            })())
+                            })()) or sys.exit(1)
     elif args.layer:        cmd_layer(args)
     elif args.stats:        cmd_stats(args)
-    elif args.scenario:     run_scenario(args.scenario, dry_run=args.dry_run)
+    elif args.scenario:
+        outcome = run_scenario(args.scenario, dry_run=args.dry_run)
+        if outcome is None or any(r["status"].startswith("failed") for r in outcome[1]):
+            sys.exit(1)
     elif args.scenarios:    list_scenarios()
     elif getattr(args, 'quickstart', False):
         run_quickstart(out_dir=getattr(args, 'quickstart_out', None))
