@@ -26,7 +26,7 @@ def cli(home, *args):
 
 
 REQUIRED_GATES = {"zero-evidence", "manifest-self-matching", "layer-inventory", "concurrent-execution",
-                  "corrupt-evidence", "safety-contracts", "public-claims"}
+                  "corrupt-evidence", "safety-contracts", "preventive-enforcement", "public-claims"}
 
 
 def test_every_gate_is_defined():
@@ -81,7 +81,20 @@ def test_layers_do_nothing_unsafe_when_observed(tmp_path):
     entries = [json.loads(line) for line in
                (tmp_path / "logs/layer_executions.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {e["layer"] for e in entries} == set(discover_canonical())
-    assert not [(e["layer"], e["events"]) for e in entries if any(e["observed"].values())]
+    assert not [(e["layer"], e["events"]) for e in entries if e["outcome"] != "clean" or not e["enforced"]]
+
+
+def test_a_full_run_writes_only_to_its_own_home(tmp_path):
+    """Compares the file system itself, so it does not depend on the observer."""
+    user_home, home, cwd = tmp_path / "user", tmp_path / "shenron", tmp_path / "cwd"
+    user_home.mkdir(), cwd.mkdir()
+    result = subprocess.run([sys.executable, str(ROOT / "shenron.py"), "run", "all"], cwd=cwd, text=True,
+                            env={**os.environ, "HOME": str(user_home), "USERPROFILE": str(user_home),
+                                 "SHENRON_HOME": str(home), "TMPDIR": str(user_home)},
+                            capture_output=True, timeout=180)
+    assert result.returncode == 0, result.stdout[-2000:]
+    assert not list(user_home.rglob("*")) and not list(cwd.rglob("*"))
+    assert [p.name for p in home.iterdir()] == ["logs"]
 
 
 # ── Public claims ────────────────────────────────────────────────────────────

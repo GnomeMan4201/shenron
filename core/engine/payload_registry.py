@@ -47,7 +47,10 @@ def _record_observation(name, start, observation, error):
              "timestamp": datetime.now(timezone.utc).isoformat(),
              "completed": error is None, "error": error,
              "artifact_evidence": evidence_range(start),
-             "observed": observation.fields(), "events": observation.events,
+             # "attempted" includes blocked actions; "outcome" says whether they took effect.
+             "attempted": observation.fields(), "outcome": observation.outcome,
+             "enforced": observation.enforced, "other_prohibited": observation.other_prohibited,
+             "events": observation.events,
              "not_observable": list(UNOBSERVED_FIELDS)}
     path = start[0].with_name("layer_executions.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +75,7 @@ def run(name, **kwargs):
         observation = last_observation
         if observation.violations:
             # The layer did something the contract rules out, whatever its records say.
-            error = f"UNSAFE: observed {', '.join(observation.violations)}: {observation.events}"
+            error = f"UNSAFE: {observation.outcome} {', '.join(observation.violations)}: {observation.events}"
         _record_observation(name, start, observation, error)
         if error is not None:
             _log_execution(name, "exec_failed", error)

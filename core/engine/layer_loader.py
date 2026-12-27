@@ -118,7 +118,7 @@ def load_layer(layer_type, path):
         with observe() as observation:
             exec(compile(source, str(path), "exec"), mod.__dict__)
         if observation.violations:
-            raise RuntimeError(f"UNSAFE while loading: {observation.events}")
+            raise RuntimeError(f"UNSAFE while loading, {observation.outcome}: {observation.events}")
         # Re-register mutation-named entries under canonical name
         for reg_name in list(payload_registry.list_registered()):
             if reg_name != layer_type and reg_name.startswith(layer_type + "_"):

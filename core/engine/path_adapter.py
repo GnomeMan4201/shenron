@@ -5,8 +5,8 @@ SHENRON_HOME = os.path.join(HOME, ".shenron")
 LOG_DIR = os.path.join(SHENRON_HOME, "logs")
 PAYLOAD_DIR = os.path.join(SHENRON_HOME, "payloads")
 TRIGGER_DIR = os.path.join(SHENRON_HOME, "triggers")
-for d in [LOG_DIR, PAYLOAD_DIR, TRIGGER_DIR]:
-    os.makedirs(d, exist_ok=True)
+# These paths only replace text in layer source. Do not create them: SHENRON writes
+# to SHENRON_HOME and nowhere else.
 PATH_MAP = [
     (r"/data/data/com\.termux/files/home", HOME),
     (r"/data/data/com\.termux/files/usr/var/log", LOG_DIR),
