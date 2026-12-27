@@ -39,7 +39,7 @@
     },
     {
       "file": "docs/devto_launch_article.md",
-      "sha256": "3a714b3d1a5de77cb925a6838c4abd6840119563b5556d699035b663b3c2793b",
+      "sha256": "36561ac4fb61e947cc72996fd98a3b6ac11902f0a6190dc7b73de2ae6af670c6",
       "url": "https://dev.to/gnomeman4201/observable-adversarial-behavior-not-portable-adversarial-procedure-4mo6",
       "claims": [
         {
@@ -59,7 +59,7 @@
           ]
         },
         {
-          "claim": "SHENRON contains no real network connections, subprocesses or shell execution",
+          "claim": "SHENRON contains no real network connections, subprocesses, shell execution or outside file writes",
           "status": "incorrect for v0.1.0 to v0.4.1",
           "evidence": [
             "docs/assurance/HISTORICAL_IMPACT.md"

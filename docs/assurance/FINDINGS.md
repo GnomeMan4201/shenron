@@ -53,9 +53,23 @@ Most findings share one of three causes:
 
 With findings detected instead of copied, the four example scenarios show 6 of 55 expected signals in one full run. Before, they reported all 55. Expected names must match a telemetry field exactly, so part of this gap may be naming.
 
-## Confirmed, not fixed
+## Confirmed, fixed for v0.4.5
 
-**Most raw layer logs lack the nested safety block.** In two full runs, 82 of 1,030 records had it. These logs report as incomplete, which is accurate. Adding the block automatically would make them pass without anyone checking the claims, so this needs a design decision: each layer should state its own safety fields, or the contract should define what may be derived.
+| Area | Defect | Regression test |
+|---|---|---|
+| Fabricated evidence | The campaign builder filled in safety declarations that layers had not made, and wrote a stand-in record for a layer that emitted nothing | `test_fail_closed_safety.py` |
+| Safety contract | Missing, legacy and invalid declarations all read as FAIL, or as different things in different outputs | `test_fail_closed_safety.py` |
+| Lost evidence | Three layers built their events and discarded them, yet counted as executed: `obfuscated_skinwalker_dropper`, `signature_mutation_sim`, `thread_injection_sim` | `test_layer_inventory.py` |
+| Exit codes | `--validate` exited 0 with a FAIL verdict. `quickstart` and `campaign --stress-test` exited 0 when they had not run | `test_release_gates.py`, `scripts/check_installed_wheel.sh` |
+
+## Known limitations
+
+- `--validate` accepts a partial match when half of the words agree. It measures naming, not detection.
+- Four safety fields cannot be observed: `simulation_only`, `executable`, `payload_present` and `portable_adversarial_procedure`. They stay declared only, so campaign evidence reads as INCOMPLETE.
+- The runtime observer does not see native code called through `ctypes` or extension modules, and it does not block anything.
+- `dependency_confusion_sim` gives all its records the same `artifact_id`. That layer and `llm_shroud_writer` write no session ID.
+- On Windows, simultaneous runs that share a log are not separated.
+- The Python wheel does not include the manifest, taxonomy or demo evidence. Commands that need them report an error or a failing score.
 
 ## Suspected
 
@@ -67,6 +81,9 @@ With findings detected instead of copied, the four example scenarios show 6 of 5
 **Cleared:** strict and tolerant matching gave the same results across 14 campaigns. The drift check fails, as it should, when it has no data.
 
 ## Errors made during this audit
+
+- #92's description said that a campaign layer which emits nothing causes an error. It did not; the stand-in record remained until v0.4.5.
+- The first scan of old tags covered v0.1.0 only and looked only for process, shell and network calls. It missed seven more tags, and layers that deleted or wrote real files.
 
 - **#94 and the first version of these documents said six layers were never written. That was wrong.** They existed under older names. The rename in `8fac881` (2026-06-25) deleted the old files, and a `.gitignore` rule silently excluded the new ones, because it matched any six-letter word inside a name, such as `covert_tunnel_sim`. They were recovered from history, and the examples #94 had reduced were restored.
 
