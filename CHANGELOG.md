@@ -6,7 +6,28 @@ All notable changes to SHENRON are documented here.
 
 ## [Unreleased] — current main
 
+## [v0.4.5]
+
+**Evidence Integrity & Assurance.** This release corrects results; it adds no new simulation features. See `docs/RELEASE_NOTES_v0.4.5.md`.
+
+### Withdrawn
+- Tags v0.1.0 to v0.4.1: some layers performed real actions, and validation passed without evidence
+
+### Changed exit statuses
+- Commands exit nonzero when a layer crashes, evidence is missing or unreadable, an assumption is unsupported, `doctor` finds gaps, or `--validate` does not reach PASS
+- Incomplete safety contracts read as INCOMPLETE and records without safety metadata as UNVERIFIED; only PASS exits 0
+- `audit bundle` accepts campaign evidence only with `--allow-incomplete`
+
+### Added
+- Runtime observation of every layer, recorded in `logs/layer_executions.jsonl`
+- Release gates: `scripts/check_release_gates.py`
+- CI on Python 3.13 and 3.14, and a check of the installed wheel outside the repository
+
 ### Fixed
+- Validation could count the manifest as evidence
+- Runs could use, or lose, each other's evidence
+- Six layers were missing because of a `.gitignore` rule, and three more discarded their telemetry
+- The dashboard, HTML reports, JSON output and legacy Sigma commands could show wrong results
 - Out-of-scope (absence) checks no longer pass when a prohibited technique is written as a whitespace-padded ID, a sub-technique of a prohibited parent, or in the demo corpus's `mitre_technique` field; duplicate JSON keys, wrong-case evidence field names and malformed technique IDs are now input errors instead of being ignored
 - Graph evidence passed as `.json` is qualified the same way as JSONL evidence, and evidence field names written with invisible, compatibility-form or repeated separator characters are rejected instead of ignored
 
