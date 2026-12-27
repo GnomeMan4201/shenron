@@ -86,8 +86,7 @@ def cli(args, backend, tmp_path):
 
 
 def json_results(completed):
-    start = completed.stdout.index("\n[\n") + 1
-    return json.loads(completed.stdout[start:])
+    return json.loads(completed.stdout)
 
 
 @pytest.mark.parametrize("mode", ["strict", "tolerant", "explain"])
