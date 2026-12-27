@@ -3,6 +3,7 @@
 # Every generator, validator, report, and compare mode imports from here.
 # Do not duplicate these fields elsewhere.
 
+import json
 from typing import Any
 
 # ── Contract definition ───────────────────────────────────────────────────────
@@ -42,7 +43,9 @@ def check_record(record: dict) -> dict[str, str]:
     Check a single record's safety block against the contract.
     Returns {field: "PASS"|"FAIL"|"MISSING"} for every field.
     """
-    safety = record.get("safety", {})
+    safety = record.get("safety")
+    if not isinstance(safety, dict):
+        safety = {}
     results = {}
     for field in sorted(ALL_FIELDS):
         if field not in safety:
@@ -97,6 +100,34 @@ def verify_records(records: list[dict]) -> dict:
     }
 
 
+def verify_jsonl(path) -> dict:
+    """
+    Verify every line of a JSONL file, failing closed on unreadable lines.
+
+    A line that is not a JSON object cannot be shown to meet the contract, so it
+    forces a FAIL verdict instead of being skipped. Adds "invalid_lines", the
+    1-based line numbers, to the verify_records() summary.
+    """
+    records, invalid = [], []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for number, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                record = None
+            if isinstance(record, dict):
+                records.append(record)
+            else:
+                invalid.append(number)
+    result = verify_records(records)
+    result["invalid_lines"] = invalid
+    if invalid:
+        result["verdict"] = "FAIL"
+    return result
+
+
 def make_safe_record_fields() -> dict:
     """Return a fresh copy of the safety contract for embedding in a record."""
     return SAFETY_CONTRACT.copy()
@@ -122,6 +153,9 @@ def print_verification(result: dict, source: str = ""):
             print(f"    record {v['index']} ({v['layer']}): {v['fields']}")
         if len(result["violations"]) > 5:
             print(f"    ... and {len(result['violations']) - 5} more")
+    if result.get("invalid_lines"):
+        shown = ", ".join(map(str, result["invalid_lines"][:5]))
+        print(f"  [UNREADABLE]  {len(result['invalid_lines'])} line(s) are not JSON objects: {shown}")
     print()
 
 
@@ -157,10 +191,15 @@ def verification_to_markdown(result: dict, source: str = "") -> str:
     for field, value in sorted(SAFETY_CONTRACT.items()):
         lines.append(f"| `{field}` | `{value}` |")
 
-    if result["violations"]:
+    invalid = result.get("invalid_lines", [])
+    if result["violations"] or invalid:
         lines += ["", "---", "", "## Violations", ""]
         for v in result["violations"]:
             lines.append(f"- Record {v['index']} (`{v['layer']}`): {v['fields']}")
+        for number in invalid:
+            lines.append(f"- Line {number}: not a JSON object")
+    elif result["verdict"] == "NO_RECORDS":
+        lines += ["", "---", "", "## Violations", "", "No records were found, so nothing was verified."]
     else:
         lines += ["", "---", "", "## Violations", "", "None. All records passed."]
 

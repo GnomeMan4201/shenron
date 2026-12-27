@@ -18,10 +18,10 @@ def register(subparsers):
 
 
 def _handle_verify(args):
-    import json
+    """Exit 0 only when every line meets the contract."""
     from pathlib import Path
     from core.safety.contract import (
-        verify_records, print_verification, verification_to_markdown,
+        verify_jsonl, print_verification, verification_to_markdown,
     )
     from core.config import artifact_log_path
 
@@ -31,17 +31,7 @@ def _handle_verify(args):
         print(f"  [!] File not found: {jsonl_path}")
         sys.exit(1)
 
-    records = []
-    with open(jsonl_path) as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                try:
-                    records.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
-
-    result = verify_records(records)
+    result = verify_jsonl(jsonl_path)
     print_verification(result, source=jsonl_path)
 
     reports_dir = Path("reports")
@@ -49,3 +39,5 @@ def _handle_verify(args):
     out_md = reports_dir / f"safety_verification_{Path(jsonl_path).stem}.md"
     out_md.write_text(verification_to_markdown(result, source=jsonl_path))
     print(f"  [REPORT]      {out_md}")
+    if result["verdict"] != "PASS":
+        sys.exit(1)
